@@ -122,8 +122,8 @@ export const CAU: Record<string, string> = {
   '空宫（借对宫）': 'Vô chính diệu (mượn đối cung)',
   '命': 'Mệnh',
   '身': 'Thân',
-  '限': 'Hạn ',
-  '年': 'Năm ',
+  '限': 'ĐH ',
+  '年': 'LN ',
   '岁': 'tuổi',
   '闰': 'nhuận ',
   '本命': 'Bản mệnh',
@@ -199,7 +199,7 @@ export const CAU: Record<string, string> = {
   '破旧': 'Đột phá',
 
   // ── components/InsightPanel.tsx ──
-  '命格': 'Mệnh cách',
+  '命格': 'Tổng quan',
   '感情': 'Tình cảm',
   '事业': 'Sự nghiệp',
   '财运': 'Tài lộc',

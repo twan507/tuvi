@@ -402,7 +402,7 @@ export const THUAT_NGU: Record<string, string> = {
   "紫府朝垣": "Tử Phủ triều viên",
   "文星暗拱": "Văn tinh ám củng",
   "权禄生逢": "Quyền Lộc sinh phùng",
-  "羊刃入庙": "Dương Nhẫn nhập miếu",
+  "羊刃入庙": "Kình Dương nhập miếu",
   "巨机居卯": "Cự Cơ cư Mão",
   "明禄暗禄": "Minh Lộc ám Lộc",
   "科明暗禄": "Khoa minh ám Lộc",

@@ -420,6 +420,11 @@ function injectLayoutStyles(): void {
       letter-spacing: 0;
     }
 
+    /* Ẩn huy hiệu [Mệnh] bị lặp bên cạnh tên cung Mệnh */
+    [style*="grid-row"] span.text-\[7px\].text-amber-500\/80 {
+      display: none !important;
+    }
+
     @media (max-width: 640px) {
       [style*="grid-row"] > div {
         padding: 4px !important;
