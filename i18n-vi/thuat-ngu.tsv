@@ -321,3 +321,111 @@ zh	vi	nhom	nguon	ghi_chu
 紫微斗数全书	Tử Vi Đẩu Số Toàn Thư	nguồn	bổ sung	
 紫微斗数全集	Tử Vi Đẩu Số Toàn Tập	nguồn	bổ sung	
 骨髓赋	Cốt Tủy Phú	nguồn	bổ sung	
+闲	Nhàn	độ sáng	bổ sung	mức độ sáng 5 bậc Trung Châu phái (Miếu, Vượng, Bình, Nhàn, Hãm)
+地	Địa	độ sáng	bổ sung	mức độ sáng bổ sung trong StarBrightness
+庙旺	Miếu Vượng	độ sáng	bổ sung	gộp 2 mức sáng cao dùng ở nhãn độ sáng
+落陷	Hãm Địa	độ sáng	bổ sung	trạng thái sao lạc hãm dùng ở nhãn độ sáng
+平和	Bình Hòa	độ sáng	bổ sung	trạng thái sao trung bình dùng ở nhãn độ sáng
+副旬	Phó Tuần	sao	bổ sung	sao Tuần Không phụ cặp với 旬空 (Tuần Không) trong engine
+副截	Phó Triệt	sao	bổ sung	sao Triệt Không phụ cặp với 截空 (Triệt Không) trong engine
+杂星	tạp tinh	sao	bổ sung	cách gọi khác của 杂曜 (tạp diệu) trên giao diện
+星曜	tinh diệu	sao	bổ sung	chỉ chung các sao trong Tử Vi
+兄弟宫	cung Huynh Đệ	cung	bổ sung	tên đầy đủ có chữ 宫
+夫妻宫	cung Phu Thê	cung	bổ sung	tên đầy đủ có chữ 宫
+子女宫	cung Tử Tức	cung	bổ sung	tên đầy đủ có chữ 宫
+财帛宫	cung Tài Bạch	cung	bổ sung	tên đầy đủ có chữ 宫
+疾厄宫	cung Tật Ách	cung	bổ sung	tên đầy đủ có chữ 宫
+迁移宫	cung Thiên Di	cung	bổ sung	tên đầy đủ có chữ 宫
+交友宫	cung Nô Bộc	cung	bổ sung	tên đầy đủ có chữ 宫 (đồng nghĩa 仆役宫)
+仆役宫	cung Nô Bộc	cung	bổ sung	tên đầy đủ có chữ 宫 (đồng nghĩa 交友宫)
+官禄宫	cung Quan Lộc	cung	bổ sung	tên đầy đủ có chữ 宫
+田宅宫	cung Điền Trạch	cung	bổ sung	tên đầy đủ có chữ 宫
+福德宫	cung Phúc Đức	cung	bổ sung	tên đầy đủ có chữ 宫
+父母宫	cung Phụ Mẫu	cung	bổ sung	tên đầy đủ có chữ 宫
+来因宫	cung Lai Nhân	cung	bổ sung	cung có thiên can trùng năm sinh
+来因	Lai Nhân	cung	bổ sung	nhãn ngắn của 来因宫
+子时	giờ Tý	thời gian	bổ sung	bảng cũ chỉ có 早子时 và 晚子时, thiếu 子时 dùng trên form
+大限四化	Tứ Hóa đại hạn	tứ hóa	bổ sung	Tứ Hóa tính theo can cung đại hạn
+流年四化	Tứ Hóa lưu niên	tứ hóa	bổ sung	Tứ Hóa tính theo can năm lưu niên
+五行	Ngũ Hành	ngũ hành cục	bổ sung	Kim Mộc Thủy Hỏa Thổ
+命格	mệnh cách	chung	bổ sung	chỉ tổng thể cách cục của lá số
+四柱	Tứ Trụ	chung	bổ sung	năm tháng ngày giờ theo can chi
+火贪格	Hỏa Tham cách	cách cục	bổ sung	Hỏa Tinh + Tham Lang (patterns.ts)
+铃贪格	Linh Tham cách	cách cục	bổ sung	Linh Tinh + Tham Lang (patterns.ts)
+武贪格	Vũ Tham cách	cách cục	bổ sung	Vũ Khúc + Tham Lang (patterns.ts)
+廉贞天相格	Liêm Trinh Thiên Tướng cách	cách cục	bổ sung	Liêm Trinh + Thiên Tướng đồng cung (patterns.ts)
+武曲七杀	Vũ Khúc Thất Sát	cách cục	bổ sung	Vũ Khúc + Thất Sát đồng cung (patterns.ts)
+天同天梁格	Thiên Đồng Thiên Lương cách	cách cục	bổ sung	Thiên Đồng + Thiên Lương đồng cung (patterns.ts)
+日月同宫	Nhật Nguyệt đồng cung	cách cục	bổ sung	Thái Dương + Thái Âm đồng cung Sửu/Mùi (patterns.ts)
+日月夹命	Nhật Nguyệt giáp Mệnh	cách cục	bổ sung	Thái Dương + Thái Âm giáp cung Mệnh (patterns.ts)
+巨日同宫	Cự Nhật đồng cung	cách cục	bổ sung	Cự Môn + Thái Dương đồng cung Dần/Thân (patterns.ts)
+紫微入命	Tử Vi nhập Mệnh	cách cục	bổ sung	Tử Vi độc tọa cung Mệnh (patterns.ts)
+辅弼夹命	Tả Hữu giáp Mệnh	cách cục	bổ sung	Tả Phù + Hữu Bật giáp Mệnh, nhất quán với 辅弼 = Tả Hữu
+昌曲夹命	Xương Khúc giáp Mệnh	cách cục	bổ sung	Văn Xương + Văn Khúc giáp Mệnh (patterns.ts)
+魁钺夹命	Khôi Việt giáp Mệnh	cách cục	bổ sung	Thiên Khôi + Thiên Việt giáp Mệnh (patterns.ts)
+双禄朝垣	Song Lộc triều viên	cách cục	bổ sung	Hóa Lộc + Lộc Tồn hội tam phương (patterns.ts)
+三奇加会	Tam Kỳ gia hội	cách cục	bổ sung	Hóa Lộc, Hóa Quyền, Hóa Khoa hội tam phương (patterns.ts)
+羊陀夹忌	Kình Đà giáp Kỵ	cách cục	bổ sung	Kình Dương + Đà La giáp Hóa Kỵ, nhất quán với 羊陀 = Kình Đà
+火铃夹命	Hỏa Linh giáp Mệnh	cách cục	bổ sung	Hỏa Tinh + Linh Tinh giáp Mệnh (patterns.ts)
+空劫夹命	Không Kiếp giáp Mệnh	cách cục	bổ sung	Địa Không + Địa Kiếp giáp Mệnh (patterns.ts)
+廉杀羊	Liêm Sát Kình	cách cục	bổ sung	Liêm Trinh + Thất Sát + Kình Dương hội chiếu (patterns.ts)
+巨火羊	Cự Hỏa Kình	cách cục	bổ sung	Cự Môn + Hỏa Tinh + Kình Dương hội chiếu (patterns.ts)
+铃昌陀武	Linh Xương Đà Vũ	cách cục	bổ sung	Linh Tinh, Văn Xương, Đà La, Vũ Khúc hội chiếu (Cốt Tủy Phú)
+马头带箭	Mã đầu đới tiễn	cách cục	bổ sung	Kình Dương tọa Mệnh tại Ngọ (Cốt Tủy Phú)
+禄存守命	Lộc Tồn thủ Mệnh	cách cục	bổ sung	Lộc Tồn tọa cung Mệnh (patterns.ts)
+禄存守身	Lộc Tồn thủ Thân	cách cục	bổ sung	Lộc Tồn tọa cung Thân (patterns.ts)
+天马入命	Thiên Mã nhập Mệnh	cách cục	bổ sung	Thiên Mã tọa cung Mệnh (patterns.ts)
+天马在迁	Thiên Mã tại Thiên Di	cách cục	bổ sung	Thiên Mã tọa cung Thiên Di (patterns.ts)
+化禄入财	Hóa Lộc nhập Tài	cách cục	bổ sung	chính tinh Hóa Lộc tại Tài Bạch (patterns.ts)
+化权入官	Hóa Quyền nhập Quan	cách cục	bổ sung	chính tinh Hóa Quyền tại Quan Lộc (patterns.ts)
+化科入命	Hóa Khoa nhập Mệnh	cách cục	bổ sung	chính tinh Hóa Khoa tại Mệnh (patterns.ts)
+化科入身	Hóa Khoa nhập Thân	cách cục	bổ sung	chính tinh Hóa Khoa tại Thân (patterns.ts)
+机月同梁三星会	Cơ Nguyệt Đồng Lương tam tinh hội	cách cục	bổ sung	hội 3/4 sao Cơ Nguyệt Đồng Lương (patterns.ts)
+昌曲坐命	Xương Khúc tọa Mệnh	cách cục	bổ sung	Văn Xương + Văn Khúc đồng tọa Mệnh (patterns.ts)
+昌曲同会	Xương Khúc đồng hội	cách cục	bổ sung	Văn Xương + Văn Khúc hội tam phương (patterns.ts)
+辅弼同会	Tả Hữu đồng hội	cách cục	bổ sung	Tả Phù + Hữu Bật hội tam phương (patterns.ts)
+魁钺同会	Khôi Việt đồng hội	cách cục	bổ sung	Thiên Khôi + Thiên Việt hội tam phương (patterns.ts)
+科权双会	Khoa Quyền song hội	cách cục	bổ sung	Hóa Khoa + Hóa Quyền hội tam phương (patterns.ts)
+日出扶桑	Nhật xuất Phù Tang	cách cục	bổ sung	Định Quý Cục Toàn Thư: Thái Dương tại Mão
+月落亥宫	Nguyệt lạc Hợi cung	cách cục	bổ sung	Định Quý Cục Toàn Thư: Thái Âm tại Hợi (còn gọi Nguyệt lãng thiên môn)
+月生沧海	Nguyệt sinh thương hải	cách cục	bổ sung	Định Quý Cục Toàn Thư: Thái Âm tại Tý
+辅弼拱主	Phụ Bật củng chủ	cách cục	bổ sung	Định Quý Cục Toàn Thư: Tả Hữu củng chiếu Tử Vi
+财印夹禄	Tài Ấn giáp Lộc	cách cục	bổ sung	Định Quý Cục Toàn Thư: Tài (Vũ/Lương) và Ấn (Tướng) giáp Lộc Tồn
+禄马佩印	Lộc Mã bội Ấn	cách cục	bổ sung	Định Quý Cục Toàn Thư: Lộc Tồn, Thiên Mã hội Thiên Tướng
+坐贵向贵	Tọa Quý hướng Quý	cách cục	bổ sung	Định Quý Cục Toàn Thư: Khôi Việt tọa Mệnh đối chiếu
+马头带剑	Mã đầu đới kiếm	cách cục	bổ sung	Định Quý Cục Toàn Thư điều 10 (khác chữ 箭 của bản mở rộng)
+日月同临	Nhật Nguyệt đồng lâm	cách cục	bổ sung	Định Quý Cục Toàn Thư: Nhật Nguyệt đồng cung thủ Mệnh
+刑囚夹印	Hình Tù giáp Ấn	cách cục	bổ sung	Định Quý Cục Toàn Thư: Thiên Hình, Liêm Trinh, Thiên Tướng
+科权禄拱	Khoa Quyền Lộc củng	cách cục	bổ sung	Định Quý Cục Toàn Thư: Tam Hóa hội chiếu cung Mệnh
+贪火相逢	Tham Hỏa tương phùng	cách cục	bổ sung	Định Quý Cục Toàn Thư: Tham Lang gặp Hỏa Tinh miếu vượng
+武曲守垣	Vũ Khúc thủ viên	cách cục	bổ sung	Định Quý Cục Toàn Thư: Vũ Khúc thủ Mệnh tại Mão
+紫府朝垣	Tử Phủ triều viên	cách cục	bổ sung	Định Quý Cục Toàn Thư: Tử Vi Thiên Phủ triều chiếu Mệnh
+文星暗拱	Văn tinh ám củng	cách cục	bổ sung	Định Quý Cục Toàn Thư: Xương Khúc giáp Mệnh
+权禄生逢	Quyền Lộc sinh phùng	cách cục	bổ sung	Định Quý Cục Toàn Thư: Hóa Quyền Hóa Lộc thủ Mệnh miếu vượng
+羊刃入庙	Dương Nhẫn nhập miếu	cách cục	bổ sung	Định Quý Cục Toàn Thư: Kình Dương (Dương Nhẫn) tại Thìn Tuất Sửu Mùi
+巨机居卯	Cự Cơ cư Mão	cách cục	bổ sung	Định Quý Cục Toàn Thư: Cự Môn Thiên Cơ đồng cung tại Mão
+明禄暗禄	Minh Lộc ám Lộc	cách cục	bổ sung	Định Quý Cục Toàn Thư: Lộc Tồn thủ Mệnh, Hóa Lộc đối cung/nhị hợp
+科明暗禄	Khoa minh ám Lộc	cách cục	bổ sung	Định Quý Cục Toàn Thư: Hóa Khoa minh chiếu, Lộc Tồn ám hợp
+金舆扶驾	Kim dư phù giá	cách cục	bổ sung	Định Quý Cục Toàn Thư: Tử Vi thủ Mệnh có Nhật Nguyệt giáp
+财荫夹印	Tài Ấm giáp Ấn	cách cục	bổ sung	Định Phú Cục Toàn Thư: Vũ/Lộc và Thiên Lương giáp Thiên Tướng
+日月夹财	Nhật Nguyệt giáp Tài	cách cục	bổ sung	Định Phú Cục Toàn Thư: Nhật Nguyệt giáp Vũ Khúc / Tài Bạch
+财禄夹马	Tài Lộc giáp Mã	cách cục	bổ sung	Định Phú Cục Toàn Thư: Vũ Khúc và Lộc Tồn giáp Thiên Mã
+荫印拱身	Ấm Ấn củng Thân	cách cục	bổ sung	Định Phú Cục Toàn Thư: Thiên Lương và Thiên Tướng củng cung Thân
+日月照璧	Nhật Nguyệt chiếu bích	cách cục	bổ sung	Định Phú Cục Toàn Thư: Nhật Nguyệt tại Điền Trạch
+金灿光辉	Kim xán quang huy	cách cục	bổ sung	Định Phú Cục Toàn Thư: Thái Dương độc tọa tại Ngọ
+生不逢时	Sinh bất phùng thời	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Mệnh tọa Không Vong gặp Liêm Trinh
+禄逢两杀	Lộc phùng lưỡng sát	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Lộc tọa Không Vong gặp Không Kiếp/sát tinh
+马落空亡	Mã lạc Không Vong	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Thiên Mã gặp Không Vong
+日月藏辉	Nhật Nguyệt tàng huy	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Nhật Nguyệt phản bối gặp Cự Môn
+财与囚仇	Tài dữ tù cừu	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Vũ Khúc Liêm Trinh đồng thủ Thân Mệnh
+一生孤贫	Nhất sinh cô bần	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Phá Quân hãm địa thủ Mệnh
+君子在野	Quân tử tại dã	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Tứ Sát thủ Thân Mệnh hãm địa
+两重华盖	Lưỡng trùng Hoa Cái	cách cục	bổ sung	Định Bần Tiện Cục Toàn Thư: Song Lộc tọa Mệnh gặp Không Kiếp
+风云际会	Phong vân tế hội	cách cục	bổ sung	Định Tạp Cục Toàn Thư: Mệnh yếu nhưng nhị hạn gặp Lộc Mã
+锦上添花	Cẩm thượng thiêm hoa	cách cục	bổ sung	Định Tạp Cục Toàn Thư: đại hạn qua hung tinh sang đất cát
+禄衰马困	Lộc suy Mã khốn	cách cục	bổ sung	Định Tạp Cục Toàn Thư: hạn gặp Thất Sát, Lộc Mã Không Vong
+衣锦还乡	Y cẩm hoàn hương	cách cục	bổ sung	Định Tạp Cục Toàn Thư: trẻ lận đận, sau 40 hành mộ vận
+步数无依	Bộ số vô y	cách cục	bổ sung	Định Tạp Cục Toàn Thư: tiền hạn nối hậu hạn bất định
+水上驾星	Thủy thượng giá tinh	cách cục	bổ sung	Định Tạp Cục Toàn Thư: năm tốt năm xấu đan xen
+吉凶相伴	Cát hung tương bạn	cách cục	bổ sung	Định Tạp Cục Toàn Thư: chính tinh theo hạn thịnh suy
+枯木逢春	Khô mộc phùng xuân	cách cục	bổ sung	Định Tạp Cục Toàn Thư: Mệnh suy nhưng gặp hạn tốt
