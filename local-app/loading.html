@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no" class="notranslate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <title>Đang khởi động · Lá số Tử Vi</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050a18;
+      --card: rgba(11, 20, 44, 0.9);
+      --border: rgba(212, 168, 67, 0.25);
+      --gold: #d4a843;
+      --gold-soft: rgba(212, 168, 67, 0.72);
+      --text: #e8eef8;
+      --muted: rgba(180, 200, 225, 0.72);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #0e1a3a 0%, var(--bg) 72%);
+      color: var(--text);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 24px;
+      user-select: none;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .emblem-wrap {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 22px;
+      display: grid;
+      place-items: center;
+    }
+
+    .ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(212, 168, 67, 0.16);
+      border-top-color: var(--gold);
+      animation: spin 1.25s linear infinite;
+    }
+
+    .star {
+      font-size: 28px;
+      color: var(--gold);
+      line-height: 1;
+      text-shadow: 0 0 18px rgba(212, 168, 67, 0.45);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--text);
+    }
+
+    .sub {
+      margin: 0 0 18px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+
+    .status {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(212, 168, 67, 0.08);
+      border: 1px solid rgba(212, 168, 67, 0.22);
+      color: var(--gold-soft);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="emblem-wrap" aria-hidden="true">
+      <div class="ring"></div>
+      <div class="star">✦</div>
+    </div>
+    <h1>Đang khởi động lá số Tử Vi…</h1>
+    <p class="sub">
+      Lần đầu mở hoặc sau khi cập nhật mã nguồn sẽ mất khoảng 1 phút để build.
+      Ứng dụng sẽ tự chuyển sang trang lập lá số ngay khi sẵn sàng.
+    </p>
+    <div id="status" class="status">Đang kiểm tra máy chủ cục bộ (0 giây)…</div>
+  </main>
+
+  <script>
+    (function () {
+      var target = 'http://localhost:3939/chart';
+      var seconds = 0;
+      var navigating = false;
+      var statusEl = document.getElementById('status');
+
+      function checkServer() {
+        if (navigating) return;
+        seconds += 1;
+        if (statusEl) {
+          statusEl.textContent = seconds < 4
+            ? 'Đang khởi chạy máy chủ cục bộ (' + seconds + ' giây)…'
+            : 'Đang build / nạp dữ liệu (' + seconds + ' giây)…';
+        }
+        fetch(target, { mode: 'no-cors', cache: 'no-store' })
+          .then(function () {
+            navigating = true;
+            window.location.replace(target);
+          })
+          .catch(function () {
+            // Chưa mở cổng 3939, thử lại sau 1 giây
+          });
+      }
+
+      checkServer();
+      setInterval(checkServer, 1000);
+    })();
+  </script>
+</body>
+</html>
