@@ -10,6 +10,7 @@ export const CAU_TRANG_KHAC: Record<string, string> = {
   '返回': 'Quay lại',
   '首页': 'Trang chủ',
   '← 首页': '← Trang chủ',
+  '返回首页': 'Về trang chủ',
   '← 返回首页': '← Về trang chủ',
   '首页 →': 'Trang chủ →',
   '起盘 →': 'Lập lá số →',
@@ -211,6 +212,8 @@ export const CAU_TRANG_KHAC: Record<string, string> = {
   '白话': 'Bạch thoại',
   '倪师注': 'Chú giải thầy Nghê',
   '搜索古籍 · 紫微斗数古籍原典库': 'Tìm kiếm cổ thư · Thư viện cổ thư Tử Vi Đẩu Số',
+  '搜索 · 古籍原典库': 'Tìm kiếm · Thư viện cổ thư',
+  '搜索结果': 'Kết quả tìm kiếm',
   '在《紫微斗数全集》《紫微斗数全书》《骨髓赋》中检索原文':
     'Tra cứu nguyên văn trong Tử Vi Đẩu Số Toàn Tập, Toàn Thư và Cốt Tủy Phú',
   '搜索关键词': 'Từ khóa tìm kiếm',

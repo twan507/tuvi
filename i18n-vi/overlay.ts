@@ -184,6 +184,7 @@ function isProtectedOriginalNode(node: Node): boolean {
       cur.tagName === 'DIV' &&
       cur.parentElement?.tagName === 'A' &&
       cur.parentElement.getAttribute('href')?.startsWith('/library/') &&
+      cur.parentElement.getAttribute('href')?.includes('#') &&
       cur.previousElementSibling !== null
     ) {
       return true;
