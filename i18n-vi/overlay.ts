@@ -3,6 +3,7 @@
  * Chạy hoàn toàn phía trình duyệt sau khi React hydrate xong.
  */
 import { CAU, UI_ERROR_CAU } from './tu-dien/cau';
+import { CAU_DIA_DANH_VIETNAM_OVERRIDE } from './tu-dien/dia-danh';
 import { matchGroupedMau, matchMau } from './tu-dien/mau';
 import {
   THIEN_CAN,
@@ -318,7 +319,23 @@ function composeTerms(core: string): string | null {
   return out;
 }
 
-export function translateString(raw: string, opts?: { inReading?: boolean; nextIsElement?: boolean }): string | null {
+function isVietnamProvinceContext(node: Node): boolean {
+  const el = node instanceof Element ? node : node.parentElement;
+  const form = el?.closest('form');
+  if (!form) return false;
+  const selects = form.querySelectorAll('select');
+  for (const sel of Array.from(selects)) {
+    if (sel instanceof HTMLSelectElement && sel.value === '辽宁省') {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function translateString(
+  raw: string,
+  opts?: { inReading?: boolean; nextIsElement?: boolean; vietnamContext?: boolean },
+): string | null {
   if (!HAN_RE.test(raw)) {
     if (!opts?.inReading && /^[。：，、]+$/.test(raw.trim())) {
       const lead = raw.match(/^\s*/)?.[0] ?? '';
@@ -349,6 +366,10 @@ export function translateString(raw: string, opts?: { inReading?: boolean; nextI
     if (core === '身宫') return `${lead}Cung Thân${trail}`;
   }
 
+  if (opts?.vietnamContext && CAU_DIA_DANH_VIETNAM_OVERRIDE[core] !== undefined) {
+    return `${lead}${CAU_DIA_DANH_VIETNAM_OVERRIDE[core]}${trail}`;
+  }
+
   if (CAU[core] !== undefined) {
     return `${lead}${CAU[core]}${trail}`;
   }
@@ -358,7 +379,7 @@ export function translateString(raw: string, opts?: { inReading?: boolean; nextI
     return `${lead}${CAU_NORM[normCore]}${trail}`;
   }
 
-  const mauVi = matchMau(core);
+  const mauVi = matchMau(core, { vietnamContext: opts?.vietnamContext });
   if (mauVi !== null) {
     return `${lead}${mauVi}${trail}`;
   }
@@ -432,7 +453,12 @@ function processGroupedElement(el: Element): boolean {
   const trail = combined.match(/\s*$/)?.[0] ?? '';
   const core = combined.slice(lead.length, combined.length - trail.length);
 
-  const groupedVi = CAU[core] ?? CAU_NORM[normalizeZhKey(core)] ?? matchGroupedMau(core);
+  const vietnamContext = isVietnamProvinceContext(el);
+  const groupedVi =
+    (vietnamContext ? CAU_DIA_DANH_VIETNAM_OVERRIDE[core] : undefined) ??
+    CAU[core] ??
+    CAU_NORM[normalizeZhKey(core)] ??
+    matchGroupedMau(core, { vietnamContext });
   if (groupedVi == null) return false;
 
   groupedElements.add(el);
@@ -456,7 +482,8 @@ function processTextNode(node: Text): void {
   if (!HAN_RE.test(orig) && (inReading || !/^[。：，、]+$/.test(orig.trim()))) return;
 
   const nextIsElement = node.nextSibling?.nodeType === Node.ELEMENT_NODE;
-  const translated = translateString(orig, { inReading, nextIsElement });
+  const vietnamContext = isVietnamProvinceContext(node);
+  const translated = translateString(orig, { inReading, nextIsElement, vietnamContext });
   if (translated !== null) {
     writeTextNode(node, translated);
   }
@@ -617,10 +644,26 @@ function injectLayoutStyles(): void {
   document.head.appendChild(style);
 }
 
+function applyNoTranslateGuards(): void {
+  if (typeof document === 'undefined') return;
+  const html = document.documentElement;
+  if (html) {
+    if (html.lang !== 'vi') html.lang = 'vi';
+    if (html.getAttribute('translate') !== 'no') html.setAttribute('translate', 'no');
+    if (!html.classList.contains('notranslate')) html.classList.add('notranslate');
+  }
+  if (document.head && !document.head.querySelector('meta[name="google"][content="notranslate"]')) {
+    const meta = document.createElement('meta');
+    meta.name = 'google';
+    meta.content = 'notranslate';
+    document.head.appendChild(meta);
+  }
+}
+
 function startOverlay(): void {
   if (!document.body) return;
 
-  document.documentElement.lang = 'vi';
+  applyNoTranslateGuards();
   injectLayoutStyles();
 
   if (isDevEnv()) {
@@ -687,6 +730,7 @@ function scheduleStart(): void {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  applyNoTranslateGuards();
   if (!window.__viOverlayInstalled) {
     window.__viOverlayInstalled = true;
     scheduleStart();

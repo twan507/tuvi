@@ -36,7 +36,7 @@ const CAU_CHART: Record<string, string> = {
   '年份范围：1900–2026': 'Năm sinh hợp lệ: 1900–2026',
   '请选择月份': 'Vui lòng chọn tháng sinh',
   '请选择日期': 'Vui lòng chọn ngày sinh',
-  '出生地点（用于真太阳时校正）': 'Nơi sinh (để hiệu chỉnh giờ mặt trời thực)',
+  '出生地点（用于真太阳时校正）': 'Nơi sinh (hiệu chỉnh giờ mặt trời thực · có Việt Nam)',
   '省份 / 直辖市': 'Tỉnh / Thành phố',
   '城市': 'Thành phố / Quận',
   '先选省份': 'Chọn tỉnh trước',
@@ -47,7 +47,7 @@ const CAU_CHART: Record<string, string> = {
   '（含均时差）': ' (đã tính phương trình thời gian)',
   '* 倪海厦批命用真太阳时，建议填写出生地以自动校正时辰':
     '* Thầy Nghê Hải Hạ luận mệnh theo giờ mặt trời thực; nên chọn nơi sinh để tự động hiệu chỉnh canh giờ.',
-  '出生时间（北京时间）': 'Giờ sinh (giờ Bắc Kinh)',
+  '出生时间（北京时间）': 'Giờ sinh (giờ VN nếu chọn Việt Nam · giờ Bắc Kinh nếu chọn TQ)',
   '时': 'giờ',
   '分': 'phút',
   '真太阳时 →': 'Giờ mặt trời thực →',

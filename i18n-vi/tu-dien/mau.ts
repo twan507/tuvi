@@ -3,6 +3,7 @@
  * Toàn bộ tên can chi, độ sáng, Tứ Hóa, sao và cung đều lấy từ thuat-ngu.ts.
  */
 import { CAU } from './cau';
+import { CAU_DIA_DANH_VIETNAM_OVERRIDE } from './dia-danh';
 import { DIA_CHI, DO_SANG, THIEN_CAN, THUAT_NGU, THUAT_NGU_CAU, TU_HOA } from './thuat-ngu';
 
 const HAN_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
@@ -26,10 +27,13 @@ const COMPACT_DO_SANG: Record<string, string> = {
   '地': 'Đa',
 };
 
-function translateSummarySegment(seg: string): string | null {
+function translateSummarySegment(seg: string, opts?: MauOptions): string | null {
   const s = seg.trim();
   if (!s) return '';
   if (!HAN_RE.test(s)) return s;
+  if (opts?.vietnamContext && CAU_DIA_DANH_VIETNAM_OVERRIDE[s]) {
+    return CAU_DIA_DANH_VIETNAM_OVERRIDE[s];
+  }
   if (CAU[s]) return CAU[s];
   if (THUAT_NGU[s]) return THUAT_NGU[s];
   const shichen = s.match(/^([子丑寅卯辰巳午未申酉戌亥])时$/);
@@ -47,8 +51,24 @@ function translatePalaceInSentence(rawPalace: string): string | null {
 /**
  * Các mẫu có thể xuất hiện qua nhiều text node trong cùng một phần tử thuần văn bản.
  */
-export function matchGroupedMau(text: string): string | null {
+export function matchGroupedMau(text: string, opts?: MauOptions): string | null {
   let m: RegExpMatchArray | null;
+
+  if ((m = text.match(/^(.+?)\s*·\s*经度\s*(\d+(?:\.\d+)?)°E\s*·\s*总时差\s*([+-]?\d+)\s*分钟(（含均时差）)?$/))) {
+    const cityRaw = m[1].trim();
+    const cityVi =
+      cityRaw === '（请选择城市）'
+        ? '(Vui lòng chọn thành phố)'
+        : (opts?.vietnamContext ? CAU_DIA_DANH_VIETNAM_OVERRIDE[cityRaw] : undefined) ?? CAU[cityRaw] ?? cityRaw;
+    if (!HAN_RE.test(cityVi)) {
+      const eot = m[4] ? ' (đã tính phương trình thời gian)' : '';
+      if (opts?.vietnamContext) {
+        const vnLng = (parseFloat(m[2]) - 15).toFixed(1);
+        return `${cityVi} · Kinh độ VN ${vnLng}°E (UTC+7) · Tổng chênh lệch ${m[3]} phút${eot}`;
+      }
+      return `${cityVi} · Kinh độ ${m[2]}°E · Tổng chênh lệch ${m[3]} phút${eot}`;
+    }
+  }
 
   if ((m = text.match(/^(\d{1,2})\s*月$/))) {
     return `Tháng ${m[1]}`;
@@ -181,6 +201,7 @@ export function matchGroupedMau(text: string): string | null {
 
 export interface MauOptions {
   compactBrightness?: boolean;
+  vietnamContext?: boolean;
 }
 
 function translateSingleConditionOrName(item: string): string | null {
@@ -207,7 +228,7 @@ function matchSingleMau(text: string, opts?: MauOptions): string | null {
     const restParts = m[4].split(/\s*·\s*/);
     const translated: string[] = [];
     for (const part of restParts) {
-      const vi = translateSummarySegment(part);
+      const vi = translateSummarySegment(part, opts);
       if (vi === null) return null;
       translated.push(vi);
     }
@@ -432,7 +453,7 @@ function matchSingleMau(text: string, opts?: MauOptions): string | null {
  * Khớp toàn bộ quy tắc regex cho một đoạn văn bản đơn hoặc đã gộp.
  */
 export function matchMau(text: string, opts?: MauOptions): string | null {
-  const grouped = matchGroupedMau(text);
+  const grouped = matchGroupedMau(text, opts);
   if (grouped !== null) return grouped;
 
   const single = matchSingleMau(text, opts);

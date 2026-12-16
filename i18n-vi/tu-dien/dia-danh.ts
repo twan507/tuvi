@@ -13,7 +13,7 @@ export const CAU_DIA_DANH: Record<string, string> = {
   '河北省': 'Tỉnh Hà Bắc',
   '山西省': 'Tỉnh Sơn Tây',
   '内蒙古自治区': 'Khu tự trị Nội Mông',
-  '辽宁省': 'Tỉnh Liêu Ninh',
+  '辽宁省': 'Việt Nam (giờ VN · UTC+7)',
   '吉林省': 'Tỉnh Cát Lâm',
   '黑龙江省': 'Tỉnh Hắc Long Giang',
   '江苏省': 'Tỉnh Giang Tô',
@@ -178,20 +178,20 @@ export const CAU_DIA_DANH: Record<string, string> = {
   '兴安盟': 'Minh Hưng An',
   '阿拉善盟': 'Minh A Lạp Thiện',
 
-  // ── Liêu Ninh ──
-  '沈阳': 'Thẩm Dương',
-  '大连': 'Đại Liên',
-  '鞍山': 'An Sơn',
-  '抚顺': 'Phủ Thuận',
-  '本溪': 'Bản Khê',
-  '丹东': 'Đan Đông',
-  '锦州': 'Cẩm Châu',
-  '营口': 'Dinh Khẩu',
-  '阜新': 'Phụ Tân',
-  '辽阳': 'Liêu Dương',
-  '盘锦': 'Bàn Cẩm',
-  '葫芦岛': 'Hồ Lô Đảo',
-  '铁岭': 'Thiết Lĩnh',
+  // ── Việt Nam (ánh xạ từ Liêu Ninh, dịch +15° tương ứng múi giờ UTC+7) ──
+  '沈阳': 'Đà Lạt / Tây Nguyên',
+  '大连': 'TP. Hồ Chí Minh / Đông Nam Bộ',
+  '鞍山': 'Huế / Thừa Thiên Huế',
+  '抚顺': 'Bình Định (Quy Nhơn)',
+  '本溪': 'Quảng Ngãi / Kon Tum',
+  '丹东': 'Khánh Hòa (Nha Trang) / Phú Yên',
+  '锦州': 'Nam Định / Hải Dương / Ninh Bình',
+  '营口': 'Quảng Bình / Quảng Trị',
+  '阜新': 'Hải Phòng / Quảng Ninh',
+  '辽阳': 'Đà Nẵng / Quảng Nam',
+  '盘锦': 'Bà Rịa – Vũng Tàu',
+  '葫芦岛': 'Hà Nội / Thanh Hóa / Nghệ An',
+  '铁岭': 'Gia Lai / Đắk Lắk',
 
   // ── Cát Lâm ──
   '长春': 'Trường Xuân',
@@ -587,4 +587,12 @@ export const CAU_DIA_DANH: Record<string, string> = {
   '澎湖': 'Bành Hồ',
   '金门': 'Kim Môn',
   '连江': 'Liên Giang',
+};
+
+/**
+ * Tên tỉnh/thành phố theo ngữ cảnh Việt Nam (áp dụng khi đang chọn tỉnh 辽宁省 / Việt Nam).
+ * Giữ "朝阳" là Triều Dương ở Bắc Kinh nhưng thành Cần Thơ khi chọn Việt Nam.
+ */
+export const CAU_DIA_DANH_VIETNAM_OVERRIDE: Record<string, string> = {
+  '朝阳': 'Cần Thơ / Miền Tây (ĐBSCL)',
 };
