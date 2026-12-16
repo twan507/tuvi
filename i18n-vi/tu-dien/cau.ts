@@ -7,6 +7,7 @@ import { CAU_CACH_CUC } from './cach-cuc';
 import { CAU_DIA_DANH } from './dia-danh';
 import { CAU_SAO } from './sao';
 import { CAU_TRANG_CHU } from './trang-chu';
+import { CAU_TRANG_KHAC } from './trang-khac';
 
 const CAU_CHART: Record<string, string> = {
   // ── app/layout.tsx ──
@@ -176,6 +177,7 @@ export const CAU: Record<string, string> = {
   ...CAU_SAO,
   ...CAU_CACH_CUC,
   ...CAU_TRANG_CHU,
+  ...CAU_TRANG_KHAC,
   ...CAU_CHART,
 };
 

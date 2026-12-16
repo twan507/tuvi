@@ -126,6 +126,92 @@ function checkAndMarkReadingContainer(el: Element): boolean {
     }
   }
 
+  // Khung nội dung AI /heming (<AiContent>) ngay sau tiêu đề "合盘分析 · HEMING"
+  if (el instanceof HTMLElement && el.style.flexDirection === 'column' && el.style.gap === '4px') {
+    const prev = el.previousElementSibling;
+    const prevTxt = prev ? getOriginalElementText(prev) : '';
+    if (prevTxt.includes('合盘分析 · HEMING') || prevTxt.includes('HỢP LÁ SỐ · HEMING')) {
+      readingContainers.add(el);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function isProtectedOriginalNode(node: Node): boolean {
+  const el = node instanceof Element ? node : node.parentElement;
+  if (!el) return false;
+
+  // 1. Nguyên văn đoạn cổ thư trong /library/[book]/[chapter]
+  const p = el.closest('p');
+  if (p && p.closest('article')) {
+    const row = p.parentElement;
+    const container = row?.parentElement;
+    if (container && container.id && /^gusuifu|^quanji|^quanshu|^\w+-\d+/.test(container.id)) {
+      return true;
+    }
+  }
+
+  // Các khối "白话" / "倪师注" nếu có trong /library/[book]/[chapter] (giữ nguyên nội dung chú)
+  if (node.nodeType === Node.TEXT_NODE && el.tagName === 'DIV') {
+    const block = el.parentElement;
+    const firstChild = el.firstElementChild;
+    if (block && block.id && block.closest('article') && firstChild) {
+      const labelOrig = getOriginalElementText(firstChild).trim();
+      if (labelOrig === '白话' || labelOrig === 'Bạch thoại' || labelOrig === '倪师注' || labelOrig === 'Chú giải thầy Nghê') {
+        if (node !== firstChild.firstChild && !firstChild.contains(node)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  // 2. Trang /library/search: giữ nguyên từ khóa truy vấn <h1>, đoạn trích kết quả và từ khóa mẫu chữ Hán
+  const h1 = el.closest('h1');
+  if (h1) {
+    const prev = h1.previousElementSibling;
+    const prevTxt = prev ? getOriginalElementText(prev) : '';
+    if (prevTxt.includes('搜索关键词') || prevTxt.includes('Từ khóa tìm kiếm')) {
+      const origH1 = normalizeZhKey(getOriginalElementText(h1));
+      if (origH1 !== '「（空）」') return true;
+    }
+  }
+
+  let cur: Element | null = el;
+  while (cur) {
+    if (
+      cur.tagName === 'DIV' &&
+      cur.parentElement?.tagName === 'A' &&
+      cur.parentElement.getAttribute('href')?.startsWith('/library/') &&
+      cur.previousElementSibling !== null
+    ) {
+      return true;
+    }
+    cur = cur.parentElement;
+  }
+
+  const origElText = getOriginalElementText(el).trim();
+  if (el.tagName === 'SPAN' && origElText === '七杀朝斗 / 双禄朝垣 / 化忌 / 紫微 / 命宫 / 机月同梁') {
+    return true;
+  }
+
+  // 3. Ấn triện đỏ "王多鱼印" trên ScrollIntro (/preview)
+  cur = el;
+  while (cur) {
+    if (cur instanceof HTMLElement) {
+      const bg = cur.style.background || '';
+      if ((bg.includes('#a8302a') || bg.includes('168, 48, 42')) && getOriginalElementText(cur).replace(/\s+/g, '') === '王多鱼印') {
+        return true;
+      }
+      // Huy hiệu tròn chữ "紫" trên ShareCardCanvas
+      if (cur.id === 'share-card' && el instanceof HTMLElement && el.style.borderRadius === '50%' && origElText === '紫') {
+        return true;
+      }
+    }
+    cur = cur.parentElement;
+  }
+
   return false;
 }
 
@@ -304,9 +390,39 @@ function getPureTextNodes(el: Element): Text[] | null {
 }
 
 function processGroupedElement(el: Element): boolean {
-  if (isSkippableElement(el) || isInsideReadingContainer(el)) return false;
+  if (isSkippableElement(el) || isInsideReadingContainer(el) || isProtectedOriginalNode(el)) return false;
   const textNodes = getPureTextNodes(el);
-  if (!textNodes) return false;
+  if (!textNodes) {
+    // Riêng trong #share-card (dòng ngày sinh giờ sinh đứng trước <span>·</span>), gộp các text node liền kề đầu phần tử
+    if (el.closest('#share-card') && el.childNodes.length >= 2) {
+      const leadTexts: Text[] = [];
+      for (const child of Array.from(el.childNodes)) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          leadTexts.push(child as Text);
+        } else if (child.nodeType === Node.COMMENT_NODE) {
+          continue;
+        } else {
+          break;
+        }
+      }
+      if (leadTexts.length >= 2) {
+        const combined = leadTexts.map(getOriginalText).join('');
+        const lead = combined.match(/^\s*/)?.[0] ?? '';
+        const trail = combined.match(/\s*$/)?.[0] ?? '';
+        const core = combined.slice(lead.length, combined.length - trail.length);
+        const runVi = matchGroupedMau(core);
+        if (runVi !== null) {
+          groupedElements.add(el);
+          writeTextNode(leadTexts[0], `${lead}${runVi}${trail}`);
+          for (let i = 1; i < leadTexts.length; i++) {
+            writeTextNode(leadTexts[i], '');
+          }
+          return false; // tiếp tục duyệt các phần tử con phía sau trong dòng đó
+        }
+      }
+    }
+    return false;
+  }
 
   const combined = textNodes.map(getOriginalText).join('');
   if (!HAN_RE.test(combined) && !combined.includes('（')) return false;
@@ -315,7 +431,7 @@ function processGroupedElement(el: Element): boolean {
   const trail = combined.match(/\s*$/)?.[0] ?? '';
   const core = combined.slice(lead.length, combined.length - trail.length);
 
-  const groupedVi = CAU[core] ?? matchGroupedMau(core);
+  const groupedVi = CAU[core] ?? CAU_NORM[normalizeZhKey(core)] ?? matchGroupedMau(core);
   if (groupedVi == null) return false;
 
   groupedElements.add(el);
@@ -328,7 +444,7 @@ function processGroupedElement(el: Element): boolean {
 
 function processTextNode(node: Text): void {
   const parent = node.parentElement;
-  if (!parent || isSkippableElement(parent)) return;
+  if (!parent || isSkippableElement(parent) || isProtectedOriginalNode(node)) return;
 
   if (groupedElements.has(parent)) {
     if (processGroupedElement(parent)) return;
@@ -358,7 +474,7 @@ function processAttributes(el: Element): void {
 }
 
 function translateHeadMeta(): void {
-  if (document.title && HAN_RE.test(document.title)) {
+  if (document.title && HAN_RE.test(document.title) && !document.title.startsWith('Tìm kiếm “')) {
     const nextTitle = translateString(document.title);
     if (nextTitle !== null && nextTitle !== document.title) {
       document.title = nextTitle;
@@ -367,7 +483,7 @@ function translateHeadMeta(): void {
   const metas = document.querySelectorAll('meta[name="description"], meta[property="og:title"], meta[property="og:description"]');
   for (const meta of Array.from(metas)) {
     const content = meta.getAttribute('content');
-    if (content && HAN_RE.test(content)) {
+    if (content && HAN_RE.test(content) && !content.startsWith('Tìm kiếm “')) {
       const next = translateString(content);
       if (next !== null && next !== content) {
         meta.setAttribute('content', next);
@@ -383,6 +499,7 @@ function walkAndTranslate(root: Node): void {
   }
 
   if (!(root instanceof Element)) return;
+  if (isProtectedOriginalNode(root)) return;
   processAttributes(root);
   if (isSkippableElement(root)) return;
 

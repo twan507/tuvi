@@ -101,9 +101,64 @@ export function matchGroupedMau(text: string): string | null {
   if ((m = text.match(/^(\d+)[–~-](\d+)岁$/))) {
     return `${m[1]}–${m[2]} tuổi`;
   }
-  if ((m = text.match(/^(\d+)[–~-](\d+)岁\s*·\s*(.+)$/))) {
+  if ((m = text.match(/^(\d+)[–~-](\d+)\s*岁\s*·\s*(.+)$/))) {
     const palaceVi = THUAT_NGU[m[3].trim()];
     if (palaceVi) return `${m[1]}–${m[2]} tuổi · ${palaceVi}`;
+  }
+  if ((m = text.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日\s*·\s*(\d{2}:\d{2})$/))) {
+    return `${m[3]}/${m[2]}/${m[1]} · ${m[4]}`;
+  }
+  if ((m = text.match(/^(\d{4})年\s*·\s*(男命|女命)$/))) {
+    return `Sinh năm ${m[1]} · ${m[2] === '男命' ? 'Nam mệnh' : 'Nữ mệnh'}`;
+  }
+  if ((m = text.match(/^(.+?)星$/)) && THUAT_NGU[m[1].trim()]) {
+    return `Sao ${THUAT_NGU[m[1].trim()]}`;
+  }
+  if ((m = text.match(/^入(.+?)\s*·\s*(.+)$/))) {
+    const palStr = translatePalaceInSentence(m[1]);
+    const labelStr = CAU[m[2].trim()] ?? THUAT_NGU[m[2].trim()];
+    if (palStr && labelStr) return `Nhập ${palStr} · ${labelStr}`;
+  }
+  if ((m = text.match(/^(.+?)入(.+?)宫$/))) {
+    const starVi = THUAT_NGU[m[1].trim()];
+    const rawPal = m[2].trim();
+    const palVi = translatePalaceInSentence(rawPal.endsWith('宫') ? rawPal : `${rawPal}宫`);
+    if (starVi && palVi) return `${starVi} nhập ${palVi}`;
+  }
+  if ((m = text.match(/^(.+?)入(.+?)$/))) {
+    const starVi = THUAT_NGU[m[1].trim()];
+    const palVi = translatePalaceInSentence(m[2].trim());
+    if (starVi && palVi) return `${starVi} nhập ${palVi}`;
+  }
+  if ((m = text.match(/^(.+?)·身$/)) && THUAT_NGU[m[1].trim()]) {
+    return `${THUAT_NGU[m[1].trim()]} · Thân`;
+  }
+  if ((m = text.match(/^(命宫|身宫)\s*·\s*([子丑寅卯辰巳午未申酉戌亥])$/)) && DIA_CHI[m[2]]) {
+    return `${m[1] === '命宫' ? 'Cung Mệnh' : 'Cung Thân'} · ${DIA_CHI[m[2]]}`;
+  }
+  if ((m = text.match(/^命\s+宫\s*·\s*([子丑寅卯辰巳午未申酉戌亥])$/)) && DIA_CHI[m[1]]) {
+    return `Cung Mệnh · ${DIA_CHI[m[1]]}`;
+  }
+  if ((m = text.match(/^(\d+)\s*章节$/))) {
+    return `${m[1]} chương`;
+  }
+  if ((m = text.match(/^(\d+)\s*段精华$/))) {
+    return `${m[1]} đoạn tinh hoa`;
+  }
+  if ((m = text.match(/^(\d+)\s*段$/))) {
+    return `${m[1]} đoạn`;
+  }
+  if ((m = text.match(/^←\s*《(.+?)》目录$/))) {
+    const bookVi = CAU[m[1].trim()] ?? THUAT_NGU[m[1].trim()];
+    if (bookVi) return `← Mục lục ${bookVi}`;
+  }
+  if ((m = text.match(/^《(.+?)》\s*·\s*明代$/))) {
+    const bookVi = CAU[m[1].trim()] ?? THUAT_NGU[m[1].trim()];
+    if (bookVi) return `${bookVi} · Đời Minh`;
+  }
+  if ((m = text.match(/^《(.+?)》$/))) {
+    const bookVi = CAU[m[1].trim()] ?? THUAT_NGU[m[1].trim()];
+    if (bookVi) return bookVi;
   }
   if ((m = text.match(/^(\d+)个格局$/))) {
     return `${m[1]} cách cục`;
@@ -318,6 +373,56 @@ function matchSingleMau(text: string, opts?: MauOptions): string | null {
     if (tableVi) {
       return `Tử Vi Đẩu Số Toàn Thư · Quyển 1 · ${tableVi}, điều ${m[2]}`;
     }
+  }
+
+  // ── /knowledge & /library (Giai đoạn 3) ──
+  if ((m = text.match(/^(.+?)星的其他宫位解读$/)) && THUAT_NGU[m[1].trim()]) {
+    return `Luận giải sao ${THUAT_NGU[m[1].trim()]} tại các cung vị khác`;
+  }
+  if ((m = text.match(/^其他主星入(.+?)宫的解读$/))) {
+    const rawPal = m[1].trim();
+    const palVi = translatePalaceInSentence(rawPal.endsWith('宫') ? rawPal : `${rawPal}宫`);
+    if (palVi) return `Luận giải các chính tinh khác nhập ${palVi}`;
+  }
+  if ((m = text.match(/^想看你自己命盘的(.+?)？$/))) {
+    const topicVi = CAU[m[1].trim()];
+    if (topicVi) return `Muốn xem mục ${topicVi} trên chính lá số của bạn?`;
+  }
+  if ((m = text.match(/^(.+?)\s*·\s*倪海厦体系详解$/))) {
+    const topicVi = CAU[m[1].trim()] ?? THUAT_NGU[m[1].trim()];
+    if (topicVi) return `${topicVi} · Luận giải hệ thống Nghê Hải Hạ`;
+  }
+  if ((m = text.match(/^(.+?)入(.+?)宫\s*·\s*(.+?)\s*·\s*倪海厦体系详解$/))) {
+    const starVi = THUAT_NGU[m[1].trim()];
+    const rawPal = m[2].trim();
+    const palVi = translatePalaceInSentence(rawPal.endsWith('宫') ? rawPal : `${rawPal}宫`);
+    const topicVi = CAU[m[3].trim()];
+    if (starVi && palVi && topicVi) return `${starVi} nhập ${palVi} · ${topicVi} · Hệ thống Nghê Hải Hạ`;
+  }
+  if ((m = text.match(/^(.+?)入(.+?)宫的紫微斗数解读.*$/))) {
+    const starVi = THUAT_NGU[m[1].trim()];
+    const rawPal = m[2].trim();
+    const palVi = translatePalaceInSentence(rawPal.endsWith('宫') ? rawPal : `${rawPal}宫`);
+    if (starVi && palVi) {
+      return `Luận giải Tử Vi Đẩu Số về ${starVi} nhập ${palVi} theo hệ thống Thiên Kỷ của thầy Nghê Hải Hạ.`;
+    }
+  }
+  if ((m = text.match(/^《(.+?)》\s*·\s*明代\s*·\s*紫微斗数古籍原典库$/))) {
+    const bookVi = CAU[m[1].trim()] ?? THUAT_NGU[m[1].trim()];
+    if (bookVi) return `${bookVi} · Đời Minh · Thư viện cổ thư Tử Vi Đẩu Số`;
+  }
+  if ((m = text.match(/^(.+?)\s*·\s*《(.+?)》\s*·\s*紫微斗数古籍$/))) {
+    const chVi = CAU[m[1].trim()];
+    const bookVi = CAU[m[2].trim()] ?? THUAT_NGU[m[2].trim()];
+    if (chVi && bookVi) return `${chVi} · ${bookVi} · Cổ thư Tử Vi Đẩu Số`;
+  }
+  if ((m = text.match(/^《(.+?)》(.+?)原文$/))) {
+    const bookVi = CAU[m[1].trim()] ?? THUAT_NGU[m[1].trim()];
+    const chVi = CAU[m[2].trim()] ?? m[2].trim();
+    if (bookVi && !HAN_RE.test(chVi)) return `Nguyên văn ${chVi} — ${bookVi}`;
+  }
+  if ((m = text.match(/^搜索「(.+?)」\s*·\s*紫微斗数古籍库$/))) {
+    return `Tìm kiếm “${m[1]}” · Thư viện cổ thư Tử Vi Đẩu Số`;
   }
 
   return null;
