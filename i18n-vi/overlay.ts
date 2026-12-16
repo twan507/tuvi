@@ -683,7 +683,9 @@ function startOverlay(): void {
       } else if (m.type === 'attributes') {
         pendingNodes.add(m.target);
       } else if (m.type === 'childList') {
-        if (m.target instanceof Element && getPureTextNodes(m.target)) {
+        if (m.target instanceof HTMLSelectElement) {
+          pendingNodes.add(m.target);
+        } else if (m.target instanceof Element && getPureTextNodes(m.target)) {
           pendingNodes.add(m.target);
         }
         for (const added of Array.from(m.addedNodes)) {
