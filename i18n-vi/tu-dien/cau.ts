@@ -1,9 +1,14 @@
 /**
- * Từ điển câu nguyên văn (zh -> vi) cho Giai đoạn 1 (trang /chart và layout).
+ * Từ điển câu nguyên văn (zh -> vi) tổng hợp cho toàn giao diện.
+ * Các cụm theo chuyên mục được tách sang dia-danh.ts, sao.ts, cach-cuc.ts, trang-chu.ts.
  * Luôn dùng dấu kiểu cũ: Hóa, Hỏa, Thủy, Hỷ, Kỵ, Quý.
  */
+import { CAU_CACH_CUC } from './cach-cuc';
+import { CAU_DIA_DANH } from './dia-danh';
+import { CAU_SAO } from './sao';
+import { CAU_TRANG_CHU } from './trang-chu';
 
-export const CAU: Record<string, string> = {
+const CAU_CHART: Record<string, string> = {
   // ── app/layout.tsx ──
   '紫微命盘 · 倪海厦正宗紫微斗数':
     'Lá số Tử Vi · Tử Vi Đẩu Số chính tông Nghê Hải Hạ',
@@ -53,66 +58,6 @@ export const CAU: Record<string, string> = {
   '♀ 女': '♀ Nữ',
   '紫微起盘中…': 'Đang lập lá số…',
   '立即起盘 · 解命运密码': 'Lập lá số · Giải mã vận mệnh',
-
-  // ── Tỉnh / thành / đặc khu hiển thị trong select tỉnh của BirthForm ──
-  '北京市': 'Bắc Kinh',
-  '天津市': 'Thiên Tân',
-  '上海市': 'Thượng Hải',
-  '重庆市': 'Trùng Khánh',
-  '河北省': 'Tỉnh Hà Bắc',
-  '山西省': 'Tỉnh Sơn Tây',
-  '内蒙古自治区': 'Khu tự trị Nội Mông',
-  '辽宁省': 'Tỉnh Liêu Ninh',
-  '吉林省': 'Tỉnh Cát Lâm',
-  '黑龙江省': 'Tỉnh Hắc Long Giang',
-  '江苏省': 'Tỉnh Giang Tô',
-  '浙江省': 'Tỉnh Chiết Giang',
-  '安徽省': 'Tỉnh An Huy',
-  '福建省': 'Tỉnh Phúc Kiến',
-  '江西省': 'Tỉnh Giang Tây',
-  '山东省': 'Tỉnh Sơn Đông',
-  '河南省': 'Tỉnh Hà Nam',
-  '湖北省': 'Tỉnh Hồ Bắc',
-  '湖南省': 'Tỉnh Hồ Nam',
-  '广东省': 'Tỉnh Quảng Đông',
-  '广西壮族自治区': 'Khu tự trị Quảng Tây',
-  '海南省': 'Tỉnh Hải Nam',
-  '四川省': 'Tỉnh Tứ Xuyên',
-  '贵州省': 'Tỉnh Quý Châu',
-  '云南省': 'Tỉnh Vân Nam',
-  '西藏自治区': 'Khu tự trị Tây Tạng',
-  '陕西省': 'Tỉnh Thiểm Tây',
-  '甘肃省': 'Tỉnh Cam Túc',
-  '青海省': 'Tỉnh Thanh Hải',
-  '宁夏回族自治区': 'Khu tự trị Ninh Hạ',
-  '新疆维吾尔自治区': 'Khu tự trị Tân Cương',
-  '香港特别行政区': 'Hồng Kông',
-  '澳门特别行政区': 'Ma Cao',
-  '台湾省': 'Đài Loan',
-
-  // ── Quận/huyện Thượng Hải & một số đô thị chính phục vụ kiểm thử Giai đoạn 1 ──
-  '上海': 'Thượng Hải',
-  '黄浦': 'Hoàng Phố',
-  '徐汇': 'Từ Hối',
-  '长宁': 'Trường Ninh',
-  '静安': 'Tĩnh An',
-  '普陀': 'Phổ Đà',
-  '虹口': 'Hồng Khẩu',
-  '杨浦': 'Dương Phố',
-  '闵行': 'Mẫn Hàng',
-  '宝山': 'Bảo Sơn',
-  '嘉定': 'Gia Định',
-  '浦东新区': 'Phố Đông',
-  '金山': 'Kim Sơn',
-  '松江': 'Tùng Giang',
-  '青浦': 'Thanh Phố',
-  '奉贤': 'Phụng Hiền',
-  '崇明': 'Sùng Minh',
-  '北京': 'Bắc Kinh',
-  '香港': 'Hồng Kông',
-  '澳门': 'Ma Cao',
-  '台湾': 'Đài Loan',
-  '台北': 'Đài Bắc',
 
   // ── components/ChartBoard.tsx, PalaceCell.tsx, TimeNav.tsx ──
   '紫微斗数命盘': 'Lá số Tử Vi Đẩu Số',
@@ -224,6 +169,14 @@ export const CAU: Record<string, string> = {
   '我现在的大限运势如何？': 'Đại hạn hiện tại của tôi diễn biến thế nào?',
   '我的健康需要注意什么？': 'Sức khỏe của tôi cần lưu ý những gì?',
   '今年的流年运势如何？': 'Vận trình lưu niên năm nay của tôi thế nào?',
+};
+
+export const CAU: Record<string, string> = {
+  ...CAU_DIA_DANH,
+  ...CAU_SAO,
+  ...CAU_CACH_CUC,
+  ...CAU_TRANG_CHU,
+  ...CAU_CHART,
 };
 
 /** Các thông báo lỗi giao diện bên trong khung tin nhắn trợ lý (vẫn dịch dù thuộc khung luận giải). */

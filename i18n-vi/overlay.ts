@@ -26,6 +26,22 @@ const SINGLE_CHAR_STANDALONE_GROUPS = new Set([
   'sao',
 ]);
 
+function normalizeZhKey(s: string): string {
+  return s
+    .replace(/\s+/g, ' ')
+    .replace(/([\u3400-\u9FFF\uF900-\uFAFF。，、；：！？「」『』《》〈〉（）〔〕【】—…·])\s+([\u3400-\u9FFF\uF900-\uFAFF。，、；：！？「」『』《》〈〉（）〔〕【】—…·])/g, '$1$2')
+    .replace(/([\u3400-\u9FFF\uF900-\uFAFF。，、；：！？「」『』《》〈〉（）〔〕【】—…·])\s+([\u3400-\u9FFF\uF900-\uFAFF。，、；：！？「」『』《》〈〉（）〔〕【】—…·])/g, '$1$2')
+    .replace(/([。，、；：！？「」『』《》〈〉（）〔〕【】])\s+/g, '$1')
+    .replace(/\s+([。，、；：！？「」『』《》〈〉（）〔〕【】])/g, '$1')
+    .trim();
+}
+
+const CAU_NORM: Record<string, string> = {};
+for (const [k, v] of Object.entries(CAU)) {
+  const nk = normalizeZhKey(k);
+  if (!(nk in CAU_NORM)) CAU_NORM[nk] = v;
+}
+
 const origTextMap = new WeakMap<Text, string>();
 const lastWrittenMap = new WeakMap<Text, string>();
 const groupedElements = new WeakSet<Element>();
@@ -216,7 +232,17 @@ function composeTerms(core: string): string | null {
 }
 
 export function translateString(raw: string, opts?: { inReading?: boolean; nextIsElement?: boolean }): string | null {
-  if (!HAN_RE.test(raw)) return null;
+  if (!HAN_RE.test(raw)) {
+    if (!opts?.inReading && /^[。：，、]+$/.test(raw.trim())) {
+      const lead = raw.match(/^\s*/)?.[0] ?? '';
+      const trail = raw.match(/\s*$/)?.[0] ?? '';
+      const corePunct = raw.trim();
+      if (corePunct === '。') return `${lead}.${trail}`;
+      if (corePunct === '：') return `${lead}: ${trail}`;
+      if (corePunct === '，' || corePunct === '、') return `${lead}, ${trail}`;
+    }
+    return null;
+  }
 
   const lead = raw.match(/^\s*/)?.[0] ?? '';
   const trail = raw.match(/\s*$/)?.[0] ?? '';
@@ -238,6 +264,11 @@ export function translateString(raw: string, opts?: { inReading?: boolean; nextI
 
   if (CAU[core] !== undefined) {
     return `${lead}${CAU[core]}${trail}`;
+  }
+
+  const normCore = normalizeZhKey(core);
+  if (CAU_NORM[normCore] !== undefined) {
+    return `${lead}${CAU_NORM[normCore]}${trail}`;
   }
 
   const mauVi = matchMau(core);
@@ -304,9 +335,9 @@ function processTextNode(node: Text): void {
   }
 
   const orig = getOriginalText(node);
-  if (!HAN_RE.test(orig)) return;
-
   const inReading = isInsideReadingContainer(node);
+  if (!HAN_RE.test(orig) && (inReading || !/^[。：，、]+$/.test(orig.trim()))) return;
+
   const nextIsElement = node.nextSibling?.nodeType === Node.ELEMENT_NODE;
   const translated = translateString(orig, { inReading, nextIsElement });
   if (translated !== null) {
@@ -407,7 +438,7 @@ function injectLayoutStyles(): void {
       width: 100%;
     }
 
-    [style*="grid-row"] {
+    [style*="grid-template-columns: repeat(4"] > div {
       min-width: 0;
       overflow: hidden;
       overflow-wrap: break-word;
@@ -421,36 +452,36 @@ function injectLayoutStyles(): void {
     }
 
     /* Ẩn huy hiệu [Mệnh] bị lặp bên cạnh tên cung Mệnh */
-    [style*="grid-row"] span.text-\[7px\].text-amber-500\/80 {
+    span[class*="text-amber-500/80"][class*="border-amber-500/30"] {
       display: none !important;
     }
 
     @media (max-width: 640px) {
-      [style*="grid-row"] > div {
+      [style*="grid-template-columns: repeat(4"] > div > div {
         padding: 4px !important;
       }
-      [style*="grid-row"] .pr-8 {
+      [style*="grid-template-columns: repeat(4"] > div .pr-8 {
         padding-right: 26px !important;
         flex-wrap: wrap;
         gap: 2px !important;
       }
-      [style*="grid-row"] .text-\\[13px\\] {
+      [style*="grid-template-columns: repeat(4"] > div .text-\\[13px\\] {
         font-size: 10.5px !important;
         line-height: 1.2 !important;
       }
-      [style*="grid-row"] .text-\\[10px\\] {
+      [style*="grid-template-columns: repeat(4"] > div .text-\\[10px\\] {
         font-size: 8.5px !important;
         line-height: 1.2 !important;
       }
-      [style*="grid-row"] .text-\\[9px\\] {
+      [style*="grid-template-columns: repeat(4"] > div .text-\\[9px\\] {
         font-size: 7.5px !important;
         line-height: 1.2 !important;
       }
-      [style*="grid-row"] .text-\\[8px\\] {
+      [style*="grid-template-columns: repeat(4"] > div .text-\\[8px\\] {
         font-size: 7px !important;
         line-height: 1.15 !important;
       }
-      [style*="grid-row"] .flex.items-center {
+      [style*="grid-template-columns: repeat(4"] > div .flex.items-center {
         flex-wrap: wrap;
       }
       .grid.grid-cols-6 > button {

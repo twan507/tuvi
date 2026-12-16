@@ -429,3 +429,23 @@ zh	vi	nhom	nguon	ghi_chu
 水上驾星	Thủy thượng giá tinh	cách cục	bổ sung	Định Tạp Cục Toàn Thư: năm tốt năm xấu đan xen
 吉凶相伴	Cát hung tương bạn	cách cục	bổ sung	Định Tạp Cục Toàn Thư: chính tinh theo hạn thịnh suy
 枯木逢春	Khô mộc phùng xuân	cách cục	bổ sung	Định Tạp Cục Toàn Thư: Mệnh suy nhưng gặp hạn tốt
+竹罗三限	Trúc La Tam Hạn	cách xem	bổ sung	hạn gặp Thất Sát, Phá Quân, Tham Lang hội Sát (StarDetailPanel)
+禄马交驰	Lộc Mã giao trì	cách cục	bổ sung	Lộc Tồn/Hóa Lộc hội Thiên Mã (patterns.ts)
+刑忌夹印	Hình Kỵ giáp Ấn	cách cục	bổ sung	Thiên Hình/Kình Dương và Hóa Kỵ giáp Thiên Tướng (StarDetailPanel)
+将财格	Tướng Tài cách	cách cục	bổ sung	Vũ Khúc Thất Sát đồng cung (StarDetailPanel)
+廉相格	Liêm Tướng cách	cách cục	bổ sung	Liêm Trinh Thiên Tướng đồng cung (StarDetailPanel, page.tsx)
+杀破狼格	cách Sát Phá Tham	cách cục	bổ sung	tên gọi đầy đủ có chữ 格 của 杀破狼
+紫微系	hệ Tử Vi	sao	bổ sung	chòm sao Tử Vi 6 chính tinh
+天府系	hệ Thiên Phủ	sao	bổ sung	chòm sao Thiên Phủ 8 chính tinh
+南斗	Nam Đẩu	sao	bổ sung	hệ sao Nam Đẩu
+北斗	Bắc Đẩu	sao	bổ sung	hệ sao Bắc Đẩu
+南北斗	Nam Bắc Đẩu	sao	bổ sung	sao thuộc cả Nam Đẩu và Bắc Đẩu
+太微赋	Thái Vi Phú	nguồn	bổ sung	tác phẩm phú kinh điển Tử Vi Đẩu Số
+三合派	phái Tam Hợp	cách xem	bổ sung	trường phái luận giải theo Tam Phương Tứ Chính
+飞星派	phái Phi Tinh	cách xem	bổ sung	trường phái luận giải theo Tứ Hóa phi tinh
+天乙贵人	Thiên Ất Quý Nhân	sao	bổ sung	danh xưng quý nhân của Thiên Khôi
+玉堂贵人	Ngọc Đường Quý Nhân	sao	bổ sung	danh xưng quý nhân của Thiên Việt
+地纪	Địa Kỷ	nguồn	bổ sung	tác phẩm dự kiến của Nghê Hải Hạ (bổ sung cùng Thiên Kỷ, Nhân Kỷ)
+人纪	Nhân Kỷ	nguồn	bổ sung	bộ bài giảng Đông y của Nghê Hải Hạ
+印绶	ấn thụ	chung	bổ sung	biểu tượng chức vị hành chính của Thiên Tướng
+财库	tài khố	chung	bổ sung	kho tiền tài của Thiên Phủ / Điền Trạch
