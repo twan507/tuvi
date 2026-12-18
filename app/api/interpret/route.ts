@@ -1,11 +1,11 @@
 /**
- * Local-only addition (not part of upstream): answers the chart page's
- * `/api/interpret` calls from the open dataset instead of an AI model.
- * Same SSE shape the panels already read: `data: {"delta":{"text":"…"}}`.
+ * API tương thích ngược cho `/api/interpret`: chạy qua lớp agent `agy` + cache đĩa
+ * và phát đúng format SSE `data: {"delta":{"text":"…"}}` + `data: [DONE]`.
  */
-import { lookupDay } from '@/lib/local-dataset/calendar';
-import { buildAnswer, type ChartRecord } from '@/lib/local-dataset/answer';
-import { getChartLine } from '@/lib/local-dataset/store';
+import { resolveTopicFromLegacyPrompt } from '@/lib/local-agent/prompts';
+import { runChatTurn, runTabReading } from '@/lib/local-agent/session-manager';
+import { createLegacyDeltaStream } from '@/lib/local-agent/sse';
+import type { AgentStreamEvent, DynamicFocus } from '@/lib/local-agent/types';
 import type { ZiweiChart } from '@/lib/ziwei/types';
 
 export const runtime = 'nodejs';
@@ -20,53 +20,90 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Body;
   const chart = body.chart;
   const bi = chart?.birthInfo;
-  const question = [...(body.messages ?? [])].reverse().find(m => m.role === 'user')?.content ?? '';
-  if (!chart || !bi || !Number.isInteger(bi.hour) || (bi.gender !== 'male' && bi.gender !== 'female')) {
+  const question =
+    [...(body.messages ?? [])].reverse().find(m => m.role === 'user')?.content?.trim() ?? '';
+
+  if (
+    !chart ||
+    !bi ||
+    !Number.isInteger(bi.hour) ||
+    (bi.gender !== 'male' && bi.gender !== 'female')
+  ) {
     return new Response('chart.birthInfo is required', { status: 400 });
   }
+  if (!question) {
+    return new Response('question is required', { status: 400 });
+  }
 
-  const enc = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let closed = false;
-      const send = (text: string) => {
-        if (closed) return;
-        // Small events: the panels split each network chunk on newlines without buffering.
-        for (let i = 0; i < text.length; i += 300) {
-          controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta: { text: text.slice(i, i + 300) } })}\n\n`));
-        }
-      };
-      try {
-        const day = await lookupDay(bi.year, bi.month, bi.day);
-        if (!day) {
-          send(`Bộ dữ liệu không có ngày ${bi.year}-${bi.month}-${bi.day} (chỉ hỗ trợ 1800–2099).`);
-        } else {
-          const key = `${day.k}-${bi.hour}-${bi.gender}`;
-          let notified = false;
-          const line = await getChartLine(day.jz, key, msg => {
-            // Show only the first status line; later ones would pile up in the message.
-            if (!notified) {
-              notified = true;
-              send(`*${msg}*\n\n`);
-            }
-          });
-          if (!line) send(`Không tìm thấy lá số ${key} trong bộ dữ liệu.`);
-          else send(buildAnswer(JSON.parse(line) as ChartRecord, chart, question));
-        }
-      } catch (e) {
-        send(`Lỗi khi tra dữ liệu: ${e instanceof Error ? e.message : String(e)}`);
-      } finally {
-        controller.enqueue(enc.encode('data: [DONE]\n\n'));
-        closed = true;
-        controller.close();
+  return createLegacyDeltaStream(async sendDelta => {
+    let hasText = false;
+    const handleEvent = (ev: AgentStreamEvent) => {
+      if (ev.type === 'agent_text') {
+        hasText = true;
+        sendDelta(ev.text);
+      } else if (ev.type === 'notice' && ev.level === 'error') {
+        sendDelta(`${hasText ? '\n\n' : ''}> ${ev.message}`);
       }
-    },
-  });
+    };
 
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-    },
+    const topicHit = resolveTopicFromLegacyPrompt(question);
+    if (topicHit?.isFixedTopicPrompt) {
+      await runTabReading({
+        chart,
+        tabKey: topicHit.topic,
+        topic: topicHit.topic,
+        signal: req.signal,
+        onEvent: handleEvent,
+      });
+      return;
+    }
+
+    const palaceMatch = question.match(/^请重点分析【(.+?)】/);
+    if (palaceMatch) {
+      const palaceName = palaceMatch[1];
+      const pal = chart.palaces.find(
+        p => p.name === palaceName || p.name === palaceName.replace(/宫$/, ''),
+      );
+      if (pal) {
+        const focus: DynamicFocus = {
+          kind: 'palace',
+          palaceBranch: pal.branch,
+          palaceName: pal.name,
+        };
+        await runTabReading({
+          chart,
+          tabKey: `palace:${pal.branch}`,
+          focus,
+          signal: req.signal,
+          onEvent: handleEvent,
+        });
+        return;
+      }
+    }
+
+    const sihuaMatch = question.match(/^请分析【(大限|流年)(.+?)化([禄权科忌])】/);
+    if (sihuaMatch) {
+      const focus: DynamicFocus = {
+        kind: 'sihua',
+        view: sihuaMatch[1] === '大限' ? 'daxian' : 'liunian',
+        starName: sihuaMatch[2],
+        siHua: sihuaMatch[3],
+      };
+      await runTabReading({
+        chart,
+        tabKey: `sihua:${focus.view}:${focus.starName}:${focus.siHua}`,
+        focus,
+        signal: req.signal,
+        onEvent: handleEvent,
+      });
+      return;
+    }
+
+    await runChatTurn({
+      chart,
+      message: question,
+      signal: req.signal,
+      onEvent: handleEvent,
+    });
   });
 }

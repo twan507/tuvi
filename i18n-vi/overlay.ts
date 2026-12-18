@@ -98,6 +98,7 @@ function isSkippableElement(el: Element | null): boolean {
   let cur: Element | null = el;
   while (cur) {
     if (SKIP_TAGS.has(cur.tagName)) return true;
+    if (cur.hasAttribute('data-vi-skip')) return true;
     if (cur instanceof HTMLElement && cur.isContentEditable) return true;
     cur = cur.parentElement;
   }

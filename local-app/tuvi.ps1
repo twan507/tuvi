@@ -13,8 +13,13 @@ $targetUrl = "http://localhost:$port/chart"
 $loadingHtml = Join-Path $scriptDir 'loading.html'
 $loadingUri = ([System.Uri]$loadingHtml).AbsoluteUri
 
-$edgeProfileDir = Join-Path $repoRoot 'local-data\edge-profile'
-$logDir = Join-Path $repoRoot 'local-data\app-logs'
+$appDataRoot = if ($env:LOCALAPPDATA) {
+  Join-Path $env:LOCALAPPDATA 'TuViDesktop'
+} else {
+  Join-Path (Split-Path -Parent $repoRoot) 'tuvi-app-data'
+}
+$edgeProfileDir = Join-Path $appDataRoot 'edge-profile'
+$logDir = Join-Path $appDataRoot 'app-logs'
 $buildLog = Join-Path $logDir 'build.log'
 $buildErrLog = Join-Path $logDir 'build.err.log'
 $serverLog = Join-Path $logDir 'server.log'
@@ -107,7 +112,7 @@ function Start-EdgeApp {
   $args = @(
     "--app=""$Url""",
     "--user-data-dir=""$ProfileDir""",
-    '--window-size=1280,860',
+    '--window-size=1380,880',
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-background-mode'
@@ -200,6 +205,16 @@ function Restore-NextBuildTouchedFiles {
   } catch { }
 }
 
+function Remove-LegacyEdgeProfile {
+  param([string]$RepoRoot)
+  $legacy = Join-Path $RepoRoot 'local-data\edge-profile'
+  if (-not (Test-Path $legacy)) { return }
+  if ((Get-ProfileEdgeMainProcesses -ProfileDir $legacy).Count -gt 0) { return }
+  try {
+    Remove-Item -LiteralPath $legacy -Recurse -Force -ErrorAction SilentlyContinue
+  } catch { }
+}
+
 function Stop-ServerTree {
   param([int]$ServerPid)
   if ($ServerPid -le 0) { return }
@@ -277,6 +292,8 @@ try {
       -Icon ([System.Windows.Forms.MessageBoxIcon]::Warning)
     exit 1
   }
+
+  Remove-LegacyEdgeProfile -RepoRoot $repoRoot
 
   # d. Mở trước cửa sổ Edge tải loading.html để người dùng thấy phản hồi ngay
   $edgeProc = Start-EdgeApp -EdgeExe $edgeExe -Url $loadingUri -ProfileDir $edgeProfileDir

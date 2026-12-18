@@ -31,14 +31,14 @@ Script tạo lối tắt **Tử Vi** tại:
 
 ## Xem nhật ký (Log)
 
-Mọi log sinh ra trong quá trình chạy nằm tại thư mục bị git bỏ qua:
-- `local-data\app-logs\build.log` — kết quả lần build gần nhất
-- `local-data\app-logs\server.log` — log của máy chủ Next.js cổng `3939`
+Mọi log sinh ra trong quá trình chạy nằm ngoài thư mục repo tại `%LOCALAPPDATA%\TuViDesktop\app-logs` (trên Windows):
+- `%LOCALAPPDATA%\TuViDesktop\app-logs\build.log` — kết quả lần build gần nhất
+- `%LOCALAPPDATA%\TuViDesktop\app-logs\server.log` — log của máy chủ Next.js cổng `3939`
 
 ## Gỡ cài đặt
 
 1. Đóng cửa sổ **Tử Vi**.
 2. Xóa hai lối tắt **Tử Vi** ngoài Desktop và trong Start Menu.
-3. Xóa hai thư mục dữ liệu riêng của launcher (không ảnh hưởng bộ dataset):
-   - `local-data\edge-profile`
-   - `local-data\app-logs`
+3. Xóa hai thư mục dữ liệu riêng của launcher ngoài thư mục repo (không ảnh hưởng bộ dataset):
+   - `%LOCALAPPDATA%\TuViDesktop\edge-profile`
+   - `%LOCALAPPDATA%\TuViDesktop\app-logs`
