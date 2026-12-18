@@ -41,8 +41,8 @@ import {
   type TopicKey,
 } from './types';
 
-const MAX_WARM_SESSIONS = 3;
-const IDLE_TTL_MS = 20 * 60 * 1000;
+const MAX_WARM_SESSIONS = 8;
+const IDLE_TTL_MS = 15 * 60 * 1000;
 
 interface ManagedSession {
   sessionKey: string;
@@ -442,7 +442,8 @@ export async function runTabReading(params: {
     }
   }
 
-  const sessionKey = `tab:${chartKey}`;
+  const safeTabKey = params.tabKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const sessionKey = `tab:${chartKey}:${safeTabKey}`;
   params.onEvent({
     type: 'status',
     stage: 'connecting',
@@ -786,7 +787,10 @@ export async function closeChatThreadSession(
 export async function closeChartSessions(chartKey: string): Promise<void> {
   const state = getManagerState();
   const targets = Array.from(state.sessions.entries()).filter(
-    ([key]) => key === `tab:${chartKey}` || key.startsWith(`chat:${chartKey}:`),
+    ([key]) =>
+      key === `tab:${chartKey}` ||
+      key.startsWith(`tab:${chartKey}:`) ||
+      key.startsWith(`chat:${chartKey}:`),
   );
   for (const [key, entry] of targets) {
     state.sessions.delete(key);

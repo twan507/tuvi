@@ -41,9 +41,11 @@ function cacheFilePath(chartKey: string, repoRoot = process.cwd()): string {
   return path.join(/*turbopackIgnore: true*/ getViCacheDir(repoRoot), `${safeKey}.json`);
 }
 
+let atomicWriteSeq = 0;
+
 function writeCacheAtomic(filePath: string, payload: ChartViCache): void {
   mkdirSync(/*turbopackIgnore: true*/ path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}.${++atomicWriteSeq}`;
   writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(payload, null, 2), 'utf8');
   renameSync(/*turbopackIgnore: true*/ tmp, /*turbopackIgnore: true*/ filePath);
 }

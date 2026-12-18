@@ -89,10 +89,14 @@ interface ChatThreadState {
   title: string;
   createdAt: string;
   updatedAt: string;
+  streaming?: boolean;
   messages: ChatMessageItem[];
 }
 
 const EMPTY_CHAT_MESSAGES: ChatMessageItem[] = [];
+
+const PULSING_AMBER_DOT_CLASS =
+  'inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.8)] shrink-0';
 
 function deriveLocalThreadTitle(text: string): string {
   const normalized = text.replace(/\s+/g, ' ').trim();
@@ -229,15 +233,16 @@ export default function TuviAgentPanel({
   const [chatThreads, setChatThreads] = useState<ChatThreadState[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [pendingDeleteThread, setPendingDeleteThread] = useState<ChatThreadState | null>(null);
-  const [chatLoading, setChatLoading] = useState(false);
   const [input, setInput] = useState('');
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
-  const tabAbortRef = useRef<AbortController | null>(null);
-  const tabReqSeqRef = useRef(0);
-  const chatAbortRef = useRef<AbortController | null>(null);
-  const chatReqSeqRef = useRef(0);
-  const streamingThreadIdRef = useRef<string | null>(null);
+  const tabAbortsRef = useRef<Map<string, AbortController>>(new Map());
+  const tabReqSeqsRef = useRef<Map<string, number>>(new Map());
+  const chatAbortsRef = useRef<Map<string, AbortController>>(new Map());
+  const chatReqSeqsRef = useRef<Map<string, number>>(new Map());
+  const chatThreadsRef = useRef<ChatThreadState[]>(chatThreads);
+  chatThreadsRef.current = chatThreads;
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoScrollRef = useRef(true);
   const lastScrollTopRef = useRef(0);
@@ -251,6 +256,15 @@ export default function TuviAgentPanel({
   const activeThread = useMemo(
     () => chatThreads.find(t => t.id === activeThreadId) ?? null,
     [chatThreads, activeThreadId],
+  );
+  const activeThreadStreaming = Boolean(activeThread?.streaming);
+  const streamingTabCount = useMemo(
+    () => Object.values(tabsState).filter(t => t.streaming).length,
+    [tabsState],
+  );
+  const streamingThreadCount = useMemo(
+    () => chatThreads.filter(t => t.streaming).length,
+    [chatThreads],
   );
   const chatMessages = useMemo(
     () => activeThread?.messages ?? EMPTY_CHAT_MESSAGES,
@@ -320,7 +334,7 @@ export default function TuviAgentPanel({
     if (!el) return;
     const isActiveStreaming =
       mode === 'chat'
-        ? chatLoading
+        ? activeThreadStreaming
         : Boolean(tabsState[activeTabKey]?.streaming);
     if (mode === 'chat' || isActiveStreaming) {
       scrollToBottom(true);
@@ -352,6 +366,7 @@ export default function TuviAgentPanel({
         modelId: t.modelId,
       }));
     const validThreads: ExportChatThread[] = chatThreads
+      .filter(t => !t.streaming)
       .map(t => ({
         id: t.id,
         title: t.title,
@@ -374,15 +389,14 @@ export default function TuviAgentPanel({
       forceRefresh?: boolean;
       modelOverride?: string;
     }): Promise<boolean> => {
-      if (tabAbortRef.current) {
-        tabAbortRef.current.abort();
-      }
-      const reqSeq = ++tabReqSeqRef.current;
+      tabAbortsRef.current.get(opts.tabKey)?.abort();
+      const reqSeq = (tabReqSeqsRef.current.get(opts.tabKey) ?? 0) + 1;
+      tabReqSeqsRef.current.set(opts.tabKey, reqSeq);
       const controller = new AbortController();
-      tabAbortRef.current = controller;
+      tabAbortsRef.current.set(opts.tabKey, controller);
       const chosenModel = opts.modelOverride ?? selectedModelRef.current;
       autoScrollRef.current = true;
-      setShowScrollToBottom(false);
+      setShowScrollToBottom(prev => (prev ? false : prev));
 
       setTabsState(prev => ({
         ...prev,
@@ -416,7 +430,7 @@ export default function TuviAgentPanel({
         });
 
         await readAgentSseStream(res, ev => {
-          if (tabReqSeqRef.current !== reqSeq) return;
+          if (tabReqSeqsRef.current.get(opts.tabKey) !== reqSeq) return;
           if (ev.type === 'session_started' && ev.availableModels && ev.availableModels.length > 0) {
             onModelsDiscovered?.(ev.availableModels, ev.model);
           }
@@ -510,7 +524,7 @@ export default function TuviAgentPanel({
           });
         });
       } catch (err) {
-        if (tabReqSeqRef.current !== reqSeq) return false;
+        if (tabReqSeqsRef.current.get(opts.tabKey) !== reqSeq) return false;
         const aborted = err instanceof Error && err.name === 'AbortError';
         setTabsState(prev => {
           const cur = prev[opts.tabKey];
@@ -532,19 +546,21 @@ export default function TuviAgentPanel({
           };
         });
       } finally {
-        if (tabAbortRef.current === controller) {
-          tabAbortRef.current = null;
+        if (tabAbortsRef.current.get(opts.tabKey) === controller) {
+          tabAbortsRef.current.delete(opts.tabKey);
         }
-        setTabsState(prev => {
-          const cur = prev[opts.tabKey];
-          if (!cur || !cur.streaming) return prev;
-          return {
-            ...prev,
-            [opts.tabKey]: { ...cur, streaming: false, statusMsg: '' },
-          };
-        });
-        if (tabReqSeqRef.current === reqSeq && completedOk) {
-          onHistoryChanged?.();
+        if (tabReqSeqsRef.current.get(opts.tabKey) === reqSeq) {
+          setTabsState(prev => {
+            const cur = prev[opts.tabKey];
+            if (!cur || !cur.streaming) return prev;
+            return {
+              ...prev,
+              [opts.tabKey]: { ...cur, streaming: false, statusMsg: '' },
+            };
+          });
+          if (completedOk) {
+            onHistoryChanged?.();
+          }
         }
       }
 
@@ -556,17 +572,19 @@ export default function TuviAgentPanel({
   // Chỉ tải cache sẵn có khi đổi lá số (gồm các tab đã luận + mọi cuộc trò chuyện Hỏi đáp AI)
   useEffect(() => {
     let cancelled = false;
-    tabAbortRef.current?.abort();
-    chatAbortRef.current?.abort();
-    chatReqSeqRef.current += 1;
-    streamingThreadIdRef.current = null;
+    for (const ctrl of tabAbortsRef.current.values()) ctrl.abort();
+    tabAbortsRef.current.clear();
+    for (const [k, seq] of tabReqSeqsRef.current.entries()) tabReqSeqsRef.current.set(k, seq + 1);
+    for (const ctrl of chatAbortsRef.current.values()) ctrl.abort();
+    chatAbortsRef.current.clear();
+    for (const [k, seq] of chatReqSeqsRef.current.entries()) chatReqSeqsRef.current.set(k, seq + 1);
+
     setTabsState({});
     setDynamicTab(null);
     setActiveTabKey('overview');
     setChatThreads([]);
     setActiveThreadId(null);
     setPendingDeleteThread(null);
-    setChatLoading(false);
     setShowScrollToBottom(false);
     autoScrollRef.current = true;
     lastPalaceBranchRef.current = undefined;
@@ -646,6 +664,10 @@ export default function TuviAgentPanel({
 
     return () => {
       cancelled = true;
+      for (const ctrl of tabAbortsRef.current.values()) ctrl.abort();
+      tabAbortsRef.current.clear();
+      for (const ctrl of chatAbortsRef.current.values()) ctrl.abort();
+      chatAbortsRef.current.clear();
     };
   }, [chartKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -674,12 +696,13 @@ export default function TuviAgentPanel({
     setMode('tabs');
   }, [selectedSiHua]);
 
-  const stopActiveTab = async () => {
-    tabAbortRef.current?.abort();
+  const stopActiveTab = async (tabKey: string) => {
+    tabAbortsRef.current.get(tabKey)?.abort();
+    const safeTabKey = tabKey.replace(/[^a-zA-Z0-9_-]/g, '_');
     await fetch('/api/agent/cancel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionKey: `tab:${chartKey}` }),
+      body: JSON.stringify({ sessionKey: `tab:${chartKey}:${safeTabKey}` }),
     }).catch(() => {});
   };
 
@@ -700,7 +723,14 @@ export default function TuviAgentPanel({
     opts?: { forceNewThread?: boolean },
   ) => {
     const text = rawText.trim();
-    if (!text || chatLoading) return;
+    if (!text) return;
+
+    const existingCurrent = activeThreadId
+      ? chatThreadsRef.current.find(t => t.id === activeThreadId)
+      : undefined;
+    if (!opts?.forceNewThread && existingCurrent?.streaming) {
+      return;
+    }
 
     const chosenModel = selectedModelRef.current;
     const isStartingNew = opts?.forceNewThread || !activeThreadId;
@@ -708,15 +738,18 @@ export default function TuviAgentPanel({
       ? `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
       : activeThreadId!;
     const nowIso = new Date().toISOString();
-    const chatSeq = ++chatReqSeqRef.current;
+    const chatSeq = (chatReqSeqsRef.current.get(targetThreadId) ?? 0) + 1;
+    chatReqSeqsRef.current.set(targetThreadId, chatSeq);
 
-    streamingThreadIdRef.current = targetThreadId;
+    chatAbortsRef.current.get(targetThreadId)?.abort();
+    const controller = new AbortController();
+    chatAbortsRef.current.set(targetThreadId, controller);
+
     autoScrollRef.current = true;
-    setShowScrollToBottom(false);
+    setShowScrollToBottom(prev => (prev ? false : prev));
     setMode('chat');
     setActiveThreadId(targetThreadId);
     setInput('');
-    setChatLoading(true);
 
     const newTurnMessages: ChatMessageItem[] = [
       { role: 'user', text },
@@ -737,6 +770,7 @@ export default function TuviAgentPanel({
           title: deriveLocalThreadTitle(text),
           createdAt: nowIso,
           updatedAt: nowIso,
+          streaming: true,
           messages: newTurnMessages,
         };
         return [created, ...prev];
@@ -745,17 +779,19 @@ export default function TuviAgentPanel({
       const updatedThread: ChatThreadState = {
         ...existing,
         updatedAt: nowIso,
+        streaming: true,
         messages: [...existing.messages, ...newTurnMessages],
       };
       return [updatedThread, ...prev.filter((_, i) => i !== idx)];
     });
 
-    const controller = new AbortController();
-    chatAbortRef.current = controller;
     let chatCompletedOk = false;
 
-    const updateLastAssistant = (
-      updater: (last: ChatMessageItem) => ChatMessageItem,
+    const updateThreadAndLast = (
+      updater: (last: ChatMessageItem, thread: ChatThreadState) => {
+        last?: ChatMessageItem;
+        streaming?: boolean;
+      },
     ) => {
       setChatThreads(prev =>
         prev.map(thread => {
@@ -765,8 +801,15 @@ export default function TuviAgentPanel({
           const copy = [...thread.messages];
           const last = copy[copy.length - 1];
           if (last.role !== 'assistant') return thread;
-          copy[copy.length - 1] = updater(last);
-          return { ...thread, messages: copy };
+          const next = updater(last, thread);
+          if (next.last) {
+            copy[copy.length - 1] = next.last;
+          }
+          return {
+            ...thread,
+            streaming: next.streaming !== undefined ? next.streaming : thread.streaming,
+            messages: copy,
+          };
         }),
       );
     };
@@ -785,59 +828,78 @@ export default function TuviAgentPanel({
       });
 
       await readAgentSseStream(res, ev => {
-        if (chatReqSeqRef.current !== chatSeq) return;
+        if (chatReqSeqsRef.current.get(targetThreadId) !== chatSeq) return;
         if (ev.type === 'session_started' && ev.availableModels && ev.availableModels.length > 0) {
           onModelsDiscovered?.(ev.availableModels, ev.model);
         }
 
         switch (ev.type) {
           case 'status':
-            updateLastAssistant(last => ({ ...last, statusMsg: ev.message }));
+            updateThreadAndLast(last => ({ last: { ...last, statusMsg: ev.message } }));
             break;
           case 'session_started':
-            updateLastAssistant(last => ({
-              ...last,
-              modelId: ev.model ?? last.modelId,
-              statusMsg: last.text ? '' : 'Đang tra cứu dữ liệu lá số…',
+            updateThreadAndLast(last => ({
+              last: {
+                ...last,
+                modelId: ev.model ?? last.modelId,
+                statusMsg: last.text ? '' : 'Đang tra cứu dữ liệu lá số…',
+              },
             }));
             break;
           case 'tool_call':
-            updateLastAssistant(last => ({
-              ...last,
-              statusMsg: ev.titleVi,
-              tools: upsertToolItem(last.tools ?? [], ev),
+            updateThreadAndLast(last => ({
+              last: {
+                ...last,
+                statusMsg: ev.titleVi,
+                tools: upsertToolItem(last.tools ?? [], ev),
+              },
             }));
             break;
           case 'tool_call_update':
-            updateLastAssistant(last => ({
-              ...last,
-              tools: updateToolItem(last.tools ?? [], ev),
+            updateThreadAndLast(last => ({
+              last: {
+                ...last,
+                tools: updateToolItem(last.tools ?? [], ev),
+              },
             }));
             break;
           case 'agent_text':
-            updateLastAssistant(last => ({
-              ...last,
-              statusMsg: '',
-              text: last.text + ev.text,
+            updateThreadAndLast(last => ({
+              last: {
+                ...last,
+                statusMsg: '',
+                text: last.text + ev.text,
+              },
             }));
             break;
           case 'replace_text':
-            updateLastAssistant(last => ({
-              ...last,
-              text: ev.text,
+            updateThreadAndLast(last => ({
+              last: {
+                ...last,
+                text: ev.text,
+              },
             }));
             break;
           case 'notice':
-            updateLastAssistant(last => ({
-              ...last,
-              errorMsg: ev.level === 'error' ? ev.message : last.errorMsg,
+            updateThreadAndLast(last => ({
+              last: {
+                ...last,
+                errorMsg: ev.level === 'error' ? ev.message : last.errorMsg,
+              },
             }));
             break;
           case 'turn_ended':
             if (ev.stopReason === 'end_turn') chatCompletedOk = true;
-            updateLastAssistant(last => ({
-              ...last,
-              statusMsg: '',
+            updateThreadAndLast(last => ({
+              streaming: false,
+              last: {
+                ...last,
+                statusMsg: '',
+                errorMsg:
+                  ev.stopReason === 'cancelled' && !last.text
+                    ? 'Đã dừng câu trả lời.'
+                    : last.errorMsg,
+              },
             }));
             break;
           default:
@@ -845,26 +907,30 @@ export default function TuviAgentPanel({
         }
       });
     } catch (err) {
-      if (chatReqSeqRef.current !== chatSeq) return;
+      if (chatReqSeqsRef.current.get(targetThreadId) !== chatSeq) return;
       const aborted = err instanceof Error && err.name === 'AbortError';
-      updateLastAssistant(last => ({
-        ...last,
-        statusMsg: '',
-        errorMsg: aborted
-          ? last.text
-            ? ''
-            : 'Đã dừng câu trả lời.'
-          : err instanceof Error
-            ? err.message
-            : 'Lỗi kết nối chat.',
+      updateThreadAndLast(last => ({
+        streaming: false,
+        last: {
+          ...last,
+          statusMsg: '',
+          errorMsg: aborted
+            ? last.text
+              ? ''
+              : 'Đã dừng câu trả lời.'
+            : err instanceof Error
+              ? err.message
+              : 'Lỗi kết nối chat.',
+        },
       }));
     } finally {
-      if (chatAbortRef.current === controller) {
-        chatAbortRef.current = null;
+      if (chatAbortsRef.current.get(targetThreadId) === controller) {
+        chatAbortsRef.current.delete(targetThreadId);
       }
-      if (chatReqSeqRef.current === chatSeq) {
-        setChatLoading(false);
-        streamingThreadIdRef.current = null;
+      if (chatReqSeqsRef.current.get(targetThreadId) === chatSeq) {
+        setChatThreads(prev =>
+          prev.map(t => (t.id === targetThreadId && t.streaming ? { ...t, streaming: false } : t)),
+        );
         if (chatCompletedOk) {
           onHistoryChanged?.();
         }
@@ -872,25 +938,28 @@ export default function TuviAgentPanel({
     }
   };
 
-  const stopChat = async () => {
-    chatAbortRef.current?.abort();
-    const targetId = streamingThreadIdRef.current || activeThreadId || 'default';
+  const stopChat = async (threadId?: string) => {
+    const targetId = threadId || activeThreadId;
+    if (!targetId) return;
+    chatAbortsRef.current.get(targetId)?.abort();
+    const safeThreadId = targetId.replace(/[^a-zA-Z0-9_-]/g, '_');
     await fetch('/api/agent/cancel', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionKey: `chat:${chartKey}:${targetId}` }),
+      body: JSON.stringify({ sessionKey: `chat:${chartKey}:${safeThreadId}` }),
     }).catch(() => {});
   };
 
   const handleCreateNewThread = () => {
-    if (chatLoading) return;
     setMode('chat');
     setActiveThreadId(null);
     setInput('');
   };
 
   const handleDeleteThread = async (deletingId: string) => {
-    if (!deletingId || chatLoading) return;
+    if (!deletingId) return;
+    const target = chatThreadsRef.current.find(t => t.id === deletingId);
+    if (target?.streaming) return;
     const remaining = chatThreads.filter(t => t.id !== deletingId);
     setChatThreads(remaining);
     setActiveThreadId(prev => (prev === deletingId ? remaining[0]?.id ?? null : prev));
@@ -980,24 +1049,36 @@ export default function TuviAgentPanel({
             <button
               type="button"
               onClick={() => setMode('tabs')}
-              className="px-2.5 py-1 rounded-lg text-[12.5px] font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12.5px] font-medium transition-colors"
               style={{
                 background: mode === 'tabs' ? 'var(--ac-bg)' : 'transparent',
                 color: mode === 'tabs' ? 'var(--ac-dim)' : 'var(--tx-2)',
               }}
             >
-              Luận giải ({cachedFixedCount}/6)
+              <span>Luận giải ({cachedFixedCount}/6)</span>
+              {streamingTabCount > 0 && (
+                <span
+                  className={PULSING_AMBER_DOT_CLASS}
+                  title={`${streamingTabCount} mục đang luận giải song song`}
+                />
+              )}
             </button>
             <button
               type="button"
               onClick={() => setMode('chat')}
-              className="px-2.5 py-1 rounded-lg text-[12.5px] font-medium transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12.5px] font-medium transition-colors"
               style={{
                 background: mode === 'chat' ? 'var(--ac-bg)' : 'transparent',
                 color: mode === 'chat' ? 'var(--ac-dim)' : 'var(--tx-2)',
               }}
             >
-              Hỏi đáp AI{threadCount > 0 ? ` (${threadCount})` : ''}
+              <span>Hỏi đáp AI{threadCount > 0 ? ` (${threadCount})` : ''}</span>
+              {streamingThreadCount > 0 && (
+                <span
+                  className={PULSING_AMBER_DOT_CLASS}
+                  title={`${streamingThreadCount} cuộc trò chuyện đang trả lời song song`}
+                />
+              )}
             </button>
           </div>
 
@@ -1100,7 +1181,11 @@ export default function TuviAgentPanel({
                     style={{
                       background: isActive ? 'var(--ac-bg)' : 'var(--bg-1)',
                       border: `1px solid ${
-                        isActive ? 'var(--ac-bdr)' : 'var(--bdr-med)'
+                        isLoadingTab
+                          ? 'rgba(251,191,36,0.55)'
+                          : isActive
+                            ? 'var(--ac-bdr)'
+                            : 'var(--bdr-med)'
                       }`,
                       color: isActive
                         ? 'var(--ac-dim)'
@@ -1110,15 +1195,18 @@ export default function TuviAgentPanel({
                     }}
                   >
                     <span className="truncate">{TOPIC_LABELS_VI[topicKey]}</span>
-                    {(hasCached || isLoadingTab) && (
+                    {isLoadingTab ? (
                       <span
-                        className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isLoadingTab ? 'animate-pulse' : ''
-                        }`}
-                        style={{
-                          background: isLoadingTab ? 'var(--ac)' : '#22c55e',
-                        }}
+                        className={PULSING_AMBER_DOT_CLASS}
+                        title="Đang luận giải"
                       />
+                    ) : (
+                      hasCached && (
+                        <span
+                          className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ background: '#22c55e' }}
+                        />
+                      )
                     )}
                   </button>
                 );
@@ -1130,16 +1218,18 @@ export default function TuviAgentPanel({
                 <button
                   type="button"
                   onClick={handleSelectDynamicTab}
-                  className="px-2.5 py-1 rounded-lg text-[12px] font-medium truncate transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium truncate transition-colors"
                   style={{
                     background:
                       activeTabKey === dynamicTab.tabKey
                         ? 'var(--ac-bg)'
                         : 'var(--bg-1)',
                     border: `1px solid ${
-                      activeTabKey === dynamicTab.tabKey
-                        ? 'var(--ac-bdr)'
-                        : 'var(--bdr-med)'
+                      tabsState[dynamicTab.tabKey]?.streaming
+                        ? 'rgba(251,191,36,0.55)'
+                        : activeTabKey === dynamicTab.tabKey
+                          ? 'var(--ac-bdr)'
+                          : 'var(--bdr-med)'
                     }`,
                     color:
                       activeTabKey === dynamicTab.tabKey
@@ -1147,10 +1237,31 @@ export default function TuviAgentPanel({
                         : 'var(--tx-1)',
                   }}
                 >
-                  ✦ {dynamicTab.labelVi}
+                  <span className="truncate">✦ {dynamicTab.labelVi}</span>
+                  {tabsState[dynamicTab.tabKey]?.streaming ? (
+                    <span className={PULSING_AMBER_DOT_CLASS} title="Đang luận giải" />
+                  ) : (
+                    tabsState[dynamicTab.tabKey]?.text && (
+                      <span
+                        className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ background: '#22c55e' }}
+                      />
+                    )
+                  )}
                 </button>
-                <span className="text-[11px] shrink-0" style={{ color: 'var(--tx-3)' }}>
-                  {tabsState[dynamicTab.tabKey]?.text ? 'Đã luận' : 'Chưa chạy'}
+                <span
+                  className={`text-[11px] shrink-0 ${
+                    tabsState[dynamicTab.tabKey]?.streaming ? 'text-amber-400 font-medium animate-pulse' : ''
+                  }`}
+                  style={
+                    tabsState[dynamicTab.tabKey]?.streaming ? undefined : { color: 'var(--tx-3)' }
+                  }
+                >
+                  {tabsState[dynamicTab.tabKey]?.streaming
+                    ? 'Đang luận…'
+                    : tabsState[dynamicTab.tabKey]?.text
+                      ? 'Đã luận'
+                      : 'Chưa chạy'}
                 </span>
               </div>
             )}
@@ -1158,62 +1269,117 @@ export default function TuviAgentPanel({
         )}
 
         {mode === 'chat' && (
-          <div className="flex items-center gap-1.5 flex-wrap text-[12px]" style={{ color: 'var(--tx-2)' }}>
-            <select
-              aria-label="Chọn cuộc trò chuyện AI"
-              value={activeThreadId ?? '__new__'}
-              disabled={chatLoading}
-              onChange={e => {
-                const v = e.target.value;
-                setActiveThreadId(v === '__new__' ? null : v);
-              }}
-              className="flex-1 min-w-[140px] max-w-full truncate rounded-lg px-2 py-1 text-[12px] font-medium outline-none disabled:opacity-60"
-              style={{
-                background: 'var(--bg-1)',
-                border: '1px solid var(--bdr-med)',
-                color: 'var(--tx-0)',
-              }}
-            >
-              {activeThreadId === null && (
-                <option value="__new__">+ Cuộc trò chuyện mới (chưa gửi)</option>
-              )}
-              {chatThreads.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.title} ({Math.ceil(t.messages.length / 2)} lượt)
-                </option>
-              ))}
-            </select>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11.5px]" style={{ color: 'var(--tx-2)' }}>
+              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                {streamingThreadCount > 0 ? (
+                  <>
+                    <span className={PULSING_AMBER_DOT_CLASS} />
+                    <span className="text-amber-400 font-medium truncate">
+                      Đang trả lời {streamingThreadCount} cuộc song song
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate">
+                    {threadCount > 0
+                      ? `${threadCount} cuộc trò chuyện · Hỗ trợ hỏi song song`
+                      : 'Hỏi đáp nhiều cuộc trò chuyện song song'}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  aria-label="Tạo cuộc trò chuyện AI mới"
+                  onClick={handleCreateNewThread}
+                  className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold shrink-0 transition-opacity hover:opacity-90"
+                  style={{
+                    background: 'var(--ac-bg)',
+                    border: '1px solid var(--ac-bdr)',
+                    color: 'var(--ac-dim)',
+                  }}
+                >
+                  + Cuộc mới
+                </button>
 
-            <button
-              type="button"
-              aria-label="Tạo cuộc trò chuyện AI mới"
-              onClick={handleCreateNewThread}
-              disabled={chatLoading}
-              className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold shrink-0 transition-opacity disabled:opacity-45"
-              style={{
-                background: 'var(--ac-bg)',
-                border: '1px solid var(--ac-bdr)',
-                color: 'var(--ac-dim)',
-              }}
-            >
-              + Cuộc mới
-            </button>
+                {activeThread && (
+                  <button
+                    type="button"
+                    aria-label="Xóa cuộc trò chuyện hiện tại"
+                    onClick={() => setPendingDeleteThread(activeThread)}
+                    disabled={activeThreadStreaming}
+                    className="px-2 py-1 rounded-lg text-[11.5px] font-medium shrink-0 transition-opacity disabled:opacity-45"
+                    style={{
+                      border: '1px solid rgba(239,68,68,0.35)',
+                      color: '#ef4444',
+                      background: 'rgba(239,68,68,0.08)',
+                    }}
+                  >
+                    Xóa
+                  </button>
+                )}
+              </div>
+            </div>
 
-            {activeThread && (
-              <button
-                type="button"
-                aria-label="Xóa cuộc trò chuyện hiện tại"
-                onClick={() => setPendingDeleteThread(activeThread)}
-                disabled={chatLoading}
-                className="px-2 py-1 rounded-lg text-[11.5px] font-medium shrink-0 transition-opacity disabled:opacity-45"
-                style={{
-                  border: '1px solid rgba(239,68,68,0.35)',
-                  color: '#ef4444',
-                  background: 'rgba(239,68,68,0.08)',
-                }}
+            {(chatThreads.length > 0 || activeThreadId === null) && (
+              <div
+                role="tablist"
+                aria-label="Danh sách cuộc trò chuyện AI"
+                className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
               >
-                Xóa
-              </button>
+                {activeThreadId === null && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={true}
+                    onClick={handleCreateNewThread}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium shrink-0"
+                    style={{
+                      background: 'var(--ac-bg)',
+                      border: '1px solid var(--ac-bdr)',
+                      color: 'var(--ac-dim)',
+                    }}
+                  >
+                    <span>✦ Cuộc mới</span>
+                  </button>
+                )}
+                {chatThreads.map(t => {
+                  const isCurrent = t.id === activeThreadId;
+                  const isBusy = Boolean(t.streaming);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isCurrent}
+                      onClick={() => setActiveThreadId(t.id)}
+                      title={`${t.title} (${Math.ceil(t.messages.length / 2)} lượt)`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium max-w-[190px] shrink-0 transition-colors"
+                      style={{
+                        background: isCurrent ? 'var(--ac-bg)' : 'var(--bg-1)',
+                        border: `1px solid ${
+                          isBusy
+                            ? 'rgba(251,191,36,0.55)'
+                            : isCurrent
+                              ? 'var(--ac-bdr)'
+                              : 'var(--bdr-med)'
+                        }`,
+                        color: isCurrent ? 'var(--ac-dim)' : 'var(--tx-1)',
+                      }}
+                    >
+                      {isBusy ? (
+                        <span className={PULSING_AMBER_DOT_CLASS} title="Đang trả lời" />
+                      ) : (
+                        <span
+                          className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ background: '#22c55e' }}
+                        />
+                      )}
+                      <span className="truncate">{t.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
@@ -1308,7 +1474,19 @@ export default function TuviAgentPanel({
                         {formatModelLabel(availableModels, activeTabState.modelId)}
                       </span>
                     )}
-                    {activeTabState.fromCache && (
+                    {activeTabState.streaming && (
+                      <span
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium text-amber-400"
+                        style={{
+                          background: 'rgba(251,191,36,0.12)',
+                          border: '1px solid rgba(251,191,36,0.35)',
+                        }}
+                      >
+                        <span className={PULSING_AMBER_DOT_CLASS} />
+                        Đang luận giải…
+                      </span>
+                    )}
+                    {!activeTabState.streaming && activeTabState.fromCache && (
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-500">
                         Đã lưu
                       </span>
@@ -1319,7 +1497,7 @@ export default function TuviAgentPanel({
                     {activeTabState.streaming ? (
                       <button
                         type="button"
-                        onClick={stopActiveTab}
+                        onClick={() => stopActiveTab(activeTabState.tabKey)}
                         className="px-3 py-1 rounded-lg text-[12px] font-semibold"
                         style={{
                           background: 'rgba(239,68,68,0.14)',
@@ -1330,30 +1508,36 @@ export default function TuviAgentPanel({
                         Dừng
                       </button>
                     ) : (
-                      activeTabState.text && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runTabGeneration({
-                              tabKey: activeTabState.tabKey,
-                              labelVi: activeTabState.labelVi,
-                              focus:
-                                dynamicTab?.tabKey === activeTabState.tabKey
-                                  ? dynamicTab.focus
-                                  : undefined,
-                              forceRefresh: true,
-                            })
-                          }
-                          className="px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors"
-                          style={{
-                            border: '1px solid var(--bdr-med)',
-                            background: 'var(--bg-card)',
-                            color: 'var(--tx-1)',
-                          }}
-                        >
-                          Luận lại
-                        </button>
-                      )
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runTabGeneration({
+                            tabKey: activeTabState.tabKey,
+                            labelVi: activeTabState.labelVi,
+                            focus:
+                              dynamicTab?.tabKey === activeTabState.tabKey
+                                ? dynamicTab.focus
+                                : undefined,
+                            forceRefresh: true,
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg text-[12px] font-medium transition-colors"
+                        style={
+                          activeTabState.text
+                            ? {
+                                border: '1px solid var(--bdr-med)',
+                                background: 'var(--bg-card)',
+                                color: 'var(--tx-1)',
+                              }
+                            : {
+                                border: '1px solid var(--ac-bdr)',
+                                background: 'var(--ac-bg)',
+                                color: 'var(--ac-dim)',
+                              }
+                        }
+                      >
+                        {activeTabState.text ? 'Luận lại' : '✦ Chạy lại'}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -1362,16 +1546,17 @@ export default function TuviAgentPanel({
                   <ToolCallBadge items={activeTabState.tools} />
                 )}
 
-                {activeTabState.statusMsg && (
+                {(activeTabState.statusMsg || (activeTabState.streaming && !activeTabState.text)) && (
                   <div
-                    className="text-[13px] font-medium animate-pulse px-3 py-2 rounded-xl"
+                    className="flex items-center gap-2 text-[13px] font-medium animate-pulse px-3 py-2 rounded-xl"
                     style={{
                       background: 'var(--ac-bg)',
                       border: '1px solid var(--ac-bdr)',
                       color: 'var(--ac-dim)',
                     }}
                   >
-                    {activeTabState.statusMsg}
+                    <span className={PULSING_AMBER_DOT_CLASS} />
+                    <span>{activeTabState.statusMsg || 'Antigravity đang tổng hợp luận giải…'}</span>
                   </div>
                 )}
 
@@ -1448,7 +1633,6 @@ export default function TuviAgentPanel({
                       key={i}
                       type="button"
                       onClick={() => sendChatMessage(q)}
-                      disabled={chatLoading}
                       className="text-left text-[13.5px] leading-snug rounded-xl px-4 py-3 transition-colors"
                       style={{
                         color: 'var(--tx-1)',
@@ -1497,7 +1681,13 @@ export default function TuviAgentPanel({
                   >
                     <span className="flex items-center gap-1.5">
                       <span style={{ color: 'var(--ac)' }}>✦</span>
-                      Antigravity Tử Vi
+                      <span>Antigravity Tử Vi</span>
+                      {activeThreadStreaming && isLast && (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-medium">
+                          <span className={PULSING_AMBER_DOT_CLASS} />
+                          Đang trả lời…
+                        </span>
+                      )}
                     </span>
                     {msg.modelId && (
                       <span>
@@ -1510,12 +1700,13 @@ export default function TuviAgentPanel({
                     <ToolCallBadge items={msg.tools} />
                   )}
 
-                  {msg.statusMsg && (
+                  {(msg.statusMsg || (activeThreadStreaming && isLast && !msg.text && !msg.errorMsg)) && (
                     <div
-                      className="text-[13px] animate-pulse"
+                      className="flex items-center gap-2 text-[13px] animate-pulse"
                       style={{ color: 'var(--ac-dim)' }}
                     >
-                      {msg.statusMsg}
+                      <span className={PULSING_AMBER_DOT_CLASS} />
+                      <span>{msg.statusMsg || 'Antigravity đang tổng hợp câu trả lời…'}</span>
                     </div>
                   )}
 
@@ -1535,7 +1726,7 @@ export default function TuviAgentPanel({
                   {msg.text && (
                     <MarkdownReading
                       text={msg.text}
-                      streaming={chatLoading && isLast}
+                      streaming={activeThreadStreaming && isLast}
                     />
                   )}
                 </div>
@@ -1579,15 +1770,21 @@ export default function TuviAgentPanel({
             onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                sendChatMessage(input);
+                if (!(mode === 'chat' && activeThreadStreaming)) {
+                  sendChatMessage(input, {
+                    forceNewThread:
+                      mode === 'tabs' &&
+                      (activeThreadStreaming || (activeThread?.messages.length ?? 0) > 0),
+                  });
+                }
               }
             }}
             placeholder={
               mode === 'tabs'
-                ? 'Hỏi thêm về lá số (VD: Năm 2027 ra sao?)…'
-                : 'Nhập câu hỏi tiếp theo về lá số…'
+                ? 'Hỏi nhanh (mở cuộc trò chuyện mới)…'
+                : 'Nhập câu hỏi cho cuộc trò chuyện này…'
             }
-            disabled={chatLoading}
+            disabled={mode === 'chat' && activeThreadStreaming}
             className="flex-1 min-w-0 min-h-[40px] rounded-xl px-3 py-1.5 text-[13.5px] focus:outline-none transition-colors"
             style={{
               background: 'var(--bg-1)',
@@ -1595,10 +1792,10 @@ export default function TuviAgentPanel({
               color: 'var(--tx-0)',
             }}
           />
-          {chatLoading ? (
+          {mode === 'chat' && activeThreadStreaming ? (
             <button
               type="button"
-              onClick={stopChat}
+              onClick={() => stopChat(activeThread?.id)}
               className="px-3.5 min-h-[40px] rounded-xl text-[13px] font-semibold shrink-0"
               style={{
                 background: 'rgba(239,68,68,0.14)',
@@ -1611,7 +1808,13 @@ export default function TuviAgentPanel({
           ) : (
             <button
               type="button"
-              onClick={() => sendChatMessage(input)}
+              onClick={() =>
+                sendChatMessage(input, {
+                  forceNewThread:
+                    mode === 'tabs' &&
+                    (activeThreadStreaming || (activeThread?.messages.length ?? 0) > 0),
+                })
+              }
               disabled={!input.trim()}
               className="px-3.5 min-h-[40px] rounded-xl text-[13px] font-semibold transition-opacity disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
               style={{
