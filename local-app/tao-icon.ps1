@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Split-Path -Parent $scriptDir
 $icoPath = Join-Path $scriptDir 'tuvi.ico'
 
 function New-StarIconBitmap {
@@ -133,4 +134,32 @@ $bw.Flush()
 $bw.Dispose()
 $fs.Dispose()
 
+# Xuất thêm favicon & PWA PNG icons vào app/ và public/ để cửa sổ Edge --app / trình duyệt hiện logo
+$appDir = Join-Path $repoRoot 'app'
+$publicDir = Join-Path $repoRoot 'public'
+New-Item -ItemType Directory -Path $appDir -Force | Out-Null
+New-Item -ItemType Directory -Path $publicDir -Force | Out-Null
+
+$faviconDest = Join-Path $appDir 'favicon.ico'
+Copy-Item -LiteralPath $icoPath -Destination $faviconDest -Force
+
+function Save-StarPng {
+  param([int]$Size, [string]$DestPath)
+  $bmp = New-StarIconBitmap -Size $Size
+  try {
+    $bmp.Save($DestPath, [System.Drawing.Imaging.ImageFormat]::Png)
+  } finally {
+    $bmp.Dispose()
+  }
+}
+
+$appIconPng = Join-Path $appDir 'icon.png'
+$pwaIcon192 = Join-Path $publicDir 'tuvi-icon-192.png'
+$pwaIcon512 = Join-Path $publicDir 'tuvi-icon-512.png'
+
+Save-StarPng -Size 256 -DestPath $appIconPng
+Save-StarPng -Size 192 -DestPath $pwaIcon192
+Save-StarPng -Size 512 -DestPath $pwaIcon512
+
 Write-Host "Da tao icon:" $icoPath "(" ((Get-Item $icoPath).Length) "bytes)"
+Write-Host "Da tao web/PWA icons:" $faviconDest "," $appIconPng "," $pwaIcon192 "," $pwaIcon512
