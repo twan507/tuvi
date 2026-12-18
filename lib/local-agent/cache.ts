@@ -287,6 +287,33 @@ export function writeChatThreadTurn(params: {
   return savedThread;
 }
 
+export function renameChatThread(
+  chartKey: string,
+  threadId: string,
+  title: string,
+  repoRoot = process.cwd(),
+): { ok: boolean; title?: string } {
+  const filePath = cacheFilePath(chartKey, repoRoot);
+  const existing = readChartCache(chartKey, repoRoot);
+  if (!existing || !Array.isArray(existing.chatThreads)) return { ok: false };
+
+  const safeId = threadId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const idx = existing.chatThreads.findIndex(t => t.id === threadId || t.id === safeId);
+  if (idx === -1) return { ok: false };
+
+  const target = existing.chatThreads[idx];
+  const trimmed = title.replace(/\s+/g, ' ').trim().slice(0, 100);
+  const firstUserMsg = target.messages.find(m => m.role === 'user');
+  const nextTitle = trimmed || deriveChatThreadTitle(firstUserMsg?.text ?? '');
+
+  existing.chatThreads[idx] = {
+    ...target,
+    title: nextTitle,
+  };
+  writeCacheAtomic(filePath, existing);
+  return { ok: true, title: nextTitle };
+}
+
 export function deleteChatThread(
   chartKey: string,
   threadId: string,

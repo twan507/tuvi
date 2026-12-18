@@ -57,12 +57,6 @@ interface TuviAgentPanelProps {
   onHistoryChanged?: () => void;
 }
 
-interface DatasetStatusSummary {
-  downloadedShards: number;
-  totalShards: number;
-  cachedCharts: number;
-}
-
 interface TabRuntimeState {
   tabKey: string;
   labelVi: string;
@@ -105,6 +99,17 @@ function deriveLocalThreadTitle(text: string): string {
   const clipped = normalized.slice(0, 52).trimEnd();
   const lastSpace = clipped.lastIndexOf(' ');
   return `${(lastSpace >= 28 ? clipped.slice(0, lastSpace) : clipped).trimEnd()}…`;
+}
+
+function formatThreadUpdatedTime(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  return `${hh}:${mm} ${dd}/${mo}`;
 }
 
 const TOPIC_SUMMARIES_VI: Record<TopicKey, string> = {
@@ -228,11 +233,14 @@ export default function TuviAgentPanel({
   } | null>(null);
 
   const [tabsState, setTabsState] = useState<Record<string, TabRuntimeState>>({});
-  const [datasetStatus, setDatasetStatus] = useState<DatasetStatusSummary | null>(null);
 
   const [chatThreads, setChatThreads] = useState<ChatThreadState[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [pendingDeleteThread, setPendingDeleteThread] = useState<ChatThreadState | null>(null);
+  const [threadMenuOpen, setThreadMenuOpen] = useState(false);
+  const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
+  const [draftThreadTitle, setDraftThreadTitle] = useState('');
+  const [savingThreadRename, setSavingThreadRename] = useState(false);
   const [input, setInput] = useState('');
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
@@ -242,6 +250,8 @@ export default function TuviAgentPanel({
   const chatReqSeqsRef = useRef<Map<string, number>>(new Map());
   const chatThreadsRef = useRef<ChatThreadState[]>(chatThreads);
   chatThreadsRef.current = chatThreads;
+  const threadMenuRef = useRef<HTMLDivElement>(null);
+  const customThreadTitlesRef = useRef<Map<string, string>>(new Map());
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoScrollRef = useRef(true);
@@ -585,6 +595,10 @@ export default function TuviAgentPanel({
     setChatThreads([]);
     setActiveThreadId(null);
     setPendingDeleteThread(null);
+    setThreadMenuOpen(false);
+    setEditingThreadId(null);
+    setDraftThreadTitle('');
+    customThreadTitlesRef.current.clear();
     setShowScrollToBottom(false);
     autoScrollRef.current = true;
     lastPalaceBranchRef.current = undefined;
@@ -598,11 +612,9 @@ export default function TuviAgentPanel({
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
           cache?: ChartViCache | null;
-          datasetStatus?: DatasetStatusSummary;
           models?: { defaultModelId?: string; availableModels?: AgyModelOption[] } | null;
         };
         if (cancelled) return;
-        if (data.datasetStatus) setDatasetStatus(data.datasetStatus);
         if (data.models?.availableModels?.length) {
           onModelsDiscovered?.(data.models.availableModels, data.models.defaultModelId);
         }
@@ -932,11 +944,61 @@ export default function TuviAgentPanel({
           prev.map(t => (t.id === targetThreadId && t.streaming ? { ...t, streaming: false } : t)),
         );
         if (chatCompletedOk) {
-          onHistoryChanged?.();
+          const pendingTitle = customThreadTitlesRef.current.get(targetThreadId);
+          if (pendingTitle) {
+            customThreadTitlesRef.current.delete(targetThreadId);
+            fetch('/api/agent/chat', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chartKey,
+                threadId: targetThreadId,
+                title: pendingTitle,
+              }),
+            })
+              .then(() => onHistoryChanged?.())
+              .catch(() => {});
+          } else {
+            onHistoryChanged?.();
+          }
         }
       }
     }
   };
+
+  useEffect(() => {
+    if (mode !== 'chat') {
+      setThreadMenuOpen(false);
+      setEditingThreadId(null);
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (!threadMenuOpen) return;
+    const handleOutsideMouseDown = (e: MouseEvent) => {
+      if (pendingDeleteThread) return;
+      if (threadMenuRef.current && !threadMenuRef.current.contains(e.target as Node)) {
+        setThreadMenuOpen(false);
+        setEditingThreadId(null);
+      }
+    };
+    const handleEscapeCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || pendingDeleteThread) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (editingThreadId) {
+        setEditingThreadId(null);
+      } else {
+        setThreadMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleEscapeCapture, { capture: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleEscapeCapture, { capture: true });
+    };
+  }, [threadMenuOpen, editingThreadId, pendingDeleteThread]);
 
   const stopChat = async (threadId?: string) => {
     const targetId = threadId || activeThreadId;
@@ -953,7 +1015,62 @@ export default function TuviAgentPanel({
   const handleCreateNewThread = () => {
     setMode('chat');
     setActiveThreadId(null);
+    setThreadMenuOpen(false);
+    setEditingThreadId(null);
     setInput('');
+  };
+
+  const startEditThread = (thread: ChatThreadState) => {
+    setEditingThreadId(thread.id);
+    setDraftThreadTitle(thread.title);
+  };
+
+  const handleSaveThreadRename = async (threadId: string) => {
+    if (savingThreadRename) return;
+    const target = chatThreadsRef.current.find(t => t.id === threadId);
+    if (!target) {
+      setEditingThreadId(null);
+      return;
+    }
+
+    const cleaned = draftThreadTitle.replace(/\s+/g, ' ').trim().slice(0, 100);
+    const firstUser = target.messages.find(m => m.role === 'user');
+    const optimisticTitle = cleaned || deriveLocalThreadTitle(firstUser?.text ?? '');
+
+    setSavingThreadRename(true);
+    setChatThreads(prev =>
+      prev.map(t => (t.id === threadId ? { ...t, title: optimisticTitle } : t)),
+    );
+    if (target.streaming) {
+      customThreadTitlesRef.current.set(threadId, optimisticTitle);
+    }
+
+    try {
+      const res = await fetch('/api/agent/chat', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chartKey, threadId, title: cleaned }),
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => null)) as
+          | { ok?: boolean; title?: string }
+          | null;
+        if (data?.ok) {
+          if (data.title) {
+            setChatThreads(prev =>
+              prev.map(t => (t.id === threadId ? { ...t, title: data.title! } : t)),
+            );
+          }
+          customThreadTitlesRef.current.delete(threadId);
+          onHistoryChanged?.();
+        }
+      }
+    } catch {
+      // Giữ tiêu đề đã cập nhật trên giao diện nếu lưu nền tạm lỗi
+    } finally {
+      setSavingThreadRename(false);
+      setEditingThreadId(null);
+    }
   };
 
   const handleDeleteThread = async (deletingId: string) => {
@@ -1032,7 +1149,7 @@ export default function TuviAgentPanel({
     >
       {/* ── Thanh đầu (1/2 flex-shrink-0 — giữ chính xác class prefix cho regression test) ── */}
       <div
-        className="flex-shrink-0 px-3 sm:px-3.5 pt-2.5 pb-2 space-y-2"
+        className="flex-shrink-0 relative z-30 px-3 sm:px-3.5 pt-2.5 pb-2 space-y-2"
         style={{
           background: 'var(--bg-0)',
           borderBottom: '1px solid var(--bdr-med)',
@@ -1149,19 +1266,6 @@ export default function TuviAgentPanel({
                 )}
               </div>
             )}
-            {datasetStatus && (
-              <span
-                className="px-2 py-1 rounded-lg text-[11px] font-medium"
-                style={{
-                  background: 'var(--bg-1)',
-                  border: '1px solid var(--bdr)',
-                  color: 'var(--tx-2)',
-                }}
-                title="Kho dữ liệu 518.400 lá số ngoài Git"
-              >
-                {datasetStatus.downloadedShards}/{datasetStatus.totalShards} năm
-              </span>
-            )}
           </div>
         </div>
 
@@ -1269,116 +1373,300 @@ export default function TuviAgentPanel({
         )}
 
         {mode === 'chat' && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[11.5px]" style={{ color: 'var(--tx-2)' }}>
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
-                {streamingThreadCount > 0 ? (
-                  <>
-                    <span className={PULSING_AMBER_DOT_CLASS} />
-                    <span className="text-amber-400 font-medium truncate">
-                      Đang trả lời {streamingThreadCount} cuộc song song
-                    </span>
-                  </>
-                ) : (
-                  <span className="truncate">
-                    {threadCount > 0
-                      ? `${threadCount} cuộc trò chuyện · Hỗ trợ hỏi song song`
-                      : 'Hỏi đáp nhiều cuộc trò chuyện song song'}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  aria-label="Tạo cuộc trò chuyện AI mới"
-                  onClick={handleCreateNewThread}
-                  className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold shrink-0 transition-opacity hover:opacity-90"
-                  style={{
-                    background: 'var(--ac-bg)',
-                    border: '1px solid var(--ac-bdr)',
-                    color: 'var(--ac-dim)',
-                  }}
-                >
-                  + Cuộc mới
-                </button>
-
-                {activeThread && (
-                  <button
-                    type="button"
-                    aria-label="Xóa cuộc trò chuyện hiện tại"
-                    onClick={() => setPendingDeleteThread(activeThread)}
-                    disabled={activeThreadStreaming}
-                    className="px-2 py-1 rounded-lg text-[11.5px] font-medium shrink-0 transition-opacity disabled:opacity-45"
-                    style={{
-                      border: '1px solid rgba(239,68,68,0.35)',
-                      color: '#ef4444',
-                      background: 'rgba(239,68,68,0.08)',
-                    }}
-                  >
-                    Xóa
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {(chatThreads.length > 0 || activeThreadId === null) && (
-              <div
-                role="tablist"
-                aria-label="Danh sách cuộc trò chuyện AI"
-                className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          <div ref={threadMenuRef} className="relative">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-expanded={threadMenuOpen}
+                aria-haspopup="dialog"
+                aria-label="Mở danh sách hội thoại AI"
+                onClick={() => {
+                  setThreadMenuOpen(open => !open);
+                  setEditingThreadId(null);
+                }}
+                className="flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[12px] transition-colors"
+                style={{
+                  background: threadMenuOpen ? 'var(--ac-bg)' : 'var(--bg-1)',
+                  border: `1px solid ${
+                    activeThreadStreaming
+                      ? 'rgba(251,191,36,0.55)'
+                      : threadMenuOpen
+                        ? 'var(--ac-bdr)'
+                        : 'var(--bdr-med)'
+                  }`,
+                  color: 'var(--tx-0)',
+                }}
               >
-                {activeThreadId === null && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={true}
-                    onClick={handleCreateNewThread}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium shrink-0"
-                    style={{
-                      background: 'var(--ac-bg)',
-                      border: '1px solid var(--ac-bdr)',
-                      color: 'var(--ac-dim)',
-                    }}
-                  >
-                    <span>✦ Cuộc mới</span>
-                  </button>
-                )}
-                {chatThreads.map(t => {
-                  const isCurrent = t.id === activeThreadId;
-                  const isBusy = Boolean(t.streaming);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isCurrent}
-                      onClick={() => setActiveThreadId(t.id)}
-                      title={`${t.title} (${Math.ceil(t.messages.length / 2)} lượt)`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium max-w-[190px] shrink-0 transition-colors"
+                <span className="flex items-center gap-1.5 min-w-0">
+                  {activeThreadStreaming ? (
+                    <span className={PULSING_AMBER_DOT_CLASS} title="Đang trả lời" />
+                  ) : activeThread ? (
+                    <span
+                      className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ background: '#22c55e' }}
+                    />
+                  ) : (
+                    <span className="shrink-0 text-[11px]" style={{ color: 'var(--ac-dim)' }}>
+                      ✦
+                    </span>
+                  )}
+                  <span className="truncate font-medium">
+                    {activeThread ? activeThread.title : 'Cuộc trò chuyện mới'}
+                  </span>
+                </span>
+
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {streamingThreadCount > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold text-amber-400"
                       style={{
-                        background: isCurrent ? 'var(--ac-bg)' : 'var(--bg-1)',
-                        border: `1px solid ${
-                          isBusy
-                            ? 'rgba(251,191,36,0.55)'
-                            : isCurrent
-                              ? 'var(--ac-bdr)'
-                              : 'var(--bdr-med)'
-                        }`,
-                        color: isCurrent ? 'var(--ac-dim)' : 'var(--tx-1)',
+                        background: 'rgba(251,191,36,0.12)',
+                        border: '1px solid rgba(251,191,36,0.35)',
+                      }}
+                      title={`${streamingThreadCount} hội thoại đang trả lời`}
+                    >
+                      <span className={PULSING_AMBER_DOT_CLASS} />
+                      {streamingThreadCount}
+                    </span>
+                  )}
+                  {threadCount > 0 && (
+                    <span
+                      className="px-1.5 py-0.5 rounded-md text-[10.5px] font-medium"
+                      style={{
+                        background: 'var(--bg-card)',
+                        border: '1px solid var(--bdr)',
+                        color: 'var(--tx-2)',
                       }}
                     >
-                      {isBusy ? (
-                        <span className={PULSING_AMBER_DOT_CLASS} title="Đang trả lời" />
-                      ) : (
-                        <span
-                          className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
-                          style={{ background: '#22c55e' }}
-                        />
-                      )}
-                      <span className="truncate">{t.title}</span>
+                      {threadCount}
+                    </span>
+                  )}
+                  <span className="text-[10px]" style={{ color: 'var(--tx-2)' }}>
+                    {threadMenuOpen ? '▴' : '▾'}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Tạo cuộc trò chuyện AI mới"
+                onClick={handleCreateNewThread}
+                className="px-2.5 py-1.5 rounded-xl text-[12px] font-semibold shrink-0 transition-opacity hover:opacity-90"
+                style={{
+                  background: 'var(--ac-bg)',
+                  border: '1px solid var(--ac-bdr)',
+                  color: 'var(--ac-dim)',
+                }}
+              >
+                + Cuộc mới
+              </button>
+            </div>
+
+            {threadMenuOpen && (
+              <div
+                role="dialog"
+                aria-label="Danh sách hội thoại AI"
+                className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl p-2 space-y-1.5 max-h-[min(340px,46dvh)] overflow-y-auto overscroll-contain"
+                style={{
+                  background: 'var(--bg-1)',
+                  border: '1px solid var(--bdr-heavy)',
+                  boxShadow: 'var(--sh-md)',
+                }}
+              >
+                <div
+                  className="flex items-center justify-between gap-2 px-1 pb-1.5"
+                  style={{ borderBottom: '1px solid var(--bdr)' }}
+                >
+                  <span className="text-[11.5px] font-semibold" style={{ color: 'var(--tx-1)' }}>
+                    Danh sách hội thoại ({threadCount})
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {streamingThreadCount > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400">
+                        <span className={PULSING_AMBER_DOT_CLASS} />
+                        {streamingThreadCount} đang trả lời
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Đóng danh sách hội thoại"
+                      onClick={() => {
+                        setThreadMenuOpen(false);
+                        setEditingThreadId(null);
+                      }}
+                      className="px-1.5 py-0.5 rounded-md text-[11px] transition-colors"
+                      style={{ color: 'var(--tx-2)' }}
+                    >
+                      ✕
                     </button>
-                  );
-                })}
+                  </div>
+                </div>
+
+                {chatThreads.length === 0 ? (
+                  <p className="text-center text-[12px] py-4 px-2" style={{ color: 'var(--tx-3)' }}>
+                    Chưa có hội thoại nào. Nhập câu hỏi bên dưới để bắt đầu.
+                  </p>
+                ) : (
+                  chatThreads.map(t => {
+                    const isCurrent = t.id === activeThreadId;
+                    const isBusy = Boolean(t.streaming);
+                    const isEditing = editingThreadId === t.id;
+                    const updatedLabel = formatThreadUpdatedTime(t.updatedAt);
+                    return (
+                      <div
+                        key={t.id}
+                        className="rounded-xl px-2.5 py-2 transition-colors"
+                        style={{
+                          background: isCurrent ? 'var(--ac-bg)' : 'var(--bg-card)',
+                          border: `1px solid ${
+                            isBusy
+                              ? 'rgba(251,191,36,0.55)'
+                              : isCurrent
+                                ? 'var(--ac-bdr)'
+                                : 'var(--bdr)'
+                          }`,
+                        }}
+                      >
+                        {isEditing ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={100}
+                              aria-label="Tên mới cho hội thoại"
+                              value={draftThreadTitle}
+                              onChange={e => setDraftThreadTitle(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveThreadRename(t.id);
+                                } else if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setEditingThreadId(null);
+                                }
+                              }}
+                              placeholder="Nhập tên hội thoại…"
+                              className="flex-1 min-w-0 rounded-lg px-2 py-1 text-[12px] outline-none"
+                              style={{
+                                background: 'var(--bg-0)',
+                                border: '1px solid var(--ac-bdr)',
+                                color: 'var(--tx-0)',
+                              }}
+                            />
+                            <button
+                              type="button"
+                              disabled={savingThreadRename}
+                              onClick={() => handleSaveThreadRename(t.id)}
+                              className="px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0 disabled:opacity-50"
+                              style={{ background: 'var(--ac)', color: '#fff' }}
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingThreadRename}
+                              onClick={() => setEditingThreadId(null)}
+                              className="px-2 py-1 rounded-lg text-[11px] font-medium shrink-0"
+                              style={{
+                                background: 'var(--bg-1)',
+                                border: '1px solid var(--bdr-med)',
+                                color: 'var(--tx-2)',
+                              }}
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveThreadId(t.id);
+                                setThreadMenuOpen(false);
+                                setEditingThreadId(null);
+                              }}
+                              className="flex-1 min-w-0 text-left space-y-0.5"
+                            >
+                              <div className="flex items-start gap-1.5">
+                                {isBusy ? (
+                                  <span
+                                    className={`${PULSING_AMBER_DOT_CLASS} mt-1`}
+                                    title="Đang trả lời"
+                                  />
+                                ) : (
+                                  <span
+                                    className="inline-block w-1.5 h-1.5 rounded-full shrink-0 mt-1.5"
+                                    style={{ background: '#22c55e' }}
+                                  />
+                                )}
+                                <span
+                                  className="text-[12.5px] font-medium leading-snug line-clamp-2 break-words"
+                                  style={{ color: isCurrent ? 'var(--ac-dim)' : 'var(--tx-0)' }}
+                                >
+                                  {t.title}
+                                </span>
+                              </div>
+                              <div
+                                className="pl-3 text-[11px] flex items-center gap-1.5 flex-wrap"
+                                style={{ color: 'var(--tx-3)' }}
+                              >
+                                {isBusy ? (
+                                  <>
+                                    <span className="text-amber-400 font-medium">
+                                      Đang trả lời…
+                                    </span>
+                                    <span>·</span>
+                                    <span>{Math.ceil(t.messages.length / 2)} lượt</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span>{Math.ceil(t.messages.length / 2)} lượt</span>
+                                    {updatedLabel && <span>· {updatedLabel}</span>}
+                                  </>
+                                )}
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                              <button
+                                type="button"
+                                aria-label="Sửa tên hội thoại"
+                                onClick={() => startEditThread(t)}
+                                className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-opacity hover:opacity-90"
+                                style={{
+                                  background: 'var(--bg-1)',
+                                  border: '1px solid var(--bdr-med)',
+                                  color: 'var(--tx-1)',
+                                }}
+                              >
+                                Sửa tên
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Xóa hội thoại"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setThreadMenuOpen(false);
+                                  setEditingThreadId(null);
+                                  setPendingDeleteThread(t);
+                                }}
+                                className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-opacity disabled:opacity-40"
+                                style={{
+                                  background: 'rgba(239,68,68,0.08)',
+                                  border: '1px solid rgba(239,68,68,0.35)',
+                                  color: '#ef4444',
+                                }}
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
             )}
           </div>

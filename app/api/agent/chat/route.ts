@@ -1,7 +1,7 @@
 /**
  * API cửa sổ Chat hỏi thêm theo lá số (tách nhiều cuộc trò chuyện độc lập + lưu cache đĩa).
  */
-import { deleteChatThread } from '@/lib/local-agent/cache';
+import { deleteChatThread, renameChatThread } from '@/lib/local-agent/cache';
 import { closeChatThreadSession, runChatTurn } from '@/lib/local-agent/session-manager';
 import { createAgentEventStream } from '@/lib/local-agent/sse';
 import type { ZiweiChart } from '@/lib/ziwei/types';
@@ -60,4 +60,25 @@ export async function DELETE(req: Request) {
   deleteChatThread(chartKey, threadId);
   await closeChatThreadSession(chartKey, threadId);
   return Response.json({ ok: true });
+}
+
+interface ChatPatchBody {
+  chartKey?: string;
+  threadId?: string;
+  title?: string;
+}
+
+export async function PATCH(req: Request) {
+  const body = (await req.json().catch(() => ({}))) as ChatPatchBody;
+  const chartKey = body.chartKey?.trim() ?? '';
+  const threadId = body.threadId?.trim() ?? '';
+  if (!chartKey || !threadId) {
+    return Response.json({ error: 'Thiếu chartKey hoặc threadId.' }, { status: 400 });
+  }
+  const result = renameChatThread(
+    chartKey,
+    threadId,
+    typeof body.title === 'string' ? body.title : '',
+  );
+  return Response.json(result);
 }
